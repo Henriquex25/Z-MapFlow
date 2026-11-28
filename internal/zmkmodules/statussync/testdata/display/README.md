@@ -15,10 +15,21 @@ Expect `POOL=8192 DISPLAY_READY=1` and `SCREEN_OK`. The test initializes the sam
 
 Build with `-DCONFIG_ZMAPFLOW_OLED_PORTRAIT=y -DCONFIG_ZMAPFLOW_OLED_LAYER_STYLE=2` after `--` to exercise the actual software rotation and six-label 32×128 screen. Style 0 is name, 1 number, 2 name and number. The portrait default heap is 12288 bytes; its production CMake enforces that minimum. The test uses UTF-8, matching ZMK, so symbol glyphs are rendered as icons.
 
-The assertions cover both native theme fonts, bounds, style visibility, missing-name fallback, waiting/stale state and circular animations. `FRAME=` dumps 512 bytes from the actual flush buffer (128×32, vertical tiles, MSB first in this dummy driver) for pixel inspection. `ZMS_SCREEN_SMOKE` exposes that buffer only in this test build. Host tests additionally cover every rotated pixel, both monochrome polarities, both bit orders and both packing layouts. Emulation does not establish physical panel polarity, reading direction or radio behavior.
+The assertions cover the portrait font and standard symbol fallback, bounds, style visibility, missing-name fallback, waiting/stale state and circular animations. `FRAME=` dumps 512 bytes from the actual flush buffer (128×32, vertical tiles, MSB first in this dummy driver) for pixel inspection. `ZMS_SCREEN_SMOKE` exposes that buffer only in this test build. Host tests additionally cover every rotated pixel, both monochrome polarities, both bit orders and both packing layouts. Emulation does not establish physical panel polarity, reading direction or radio behavior.
 
 Run the original horizontal test again without the portrait flags to check the relay screen remains compatible. The production module is also compiled on current half-central Sofle profiles: local state on the central, connection/battery only on its peripheral. The relay itself remains opt-in.
 
-The regression cases also measure BASE with the real font (33px at default spacing, 30px with portrait tracking), require no active animation for that fitting name, and then require circular scrolling for a longer name. A portrait build with `-DCONFIG_ZMAPFLOW_STATUS_SYNC=n` checks disconnect/connect/disconnect using only connection icons and battery, with layer text/icons hidden. Portrait pixel tests reflect the reading direction corrected after the author's hardware feedback.
+The regression cases measure BASE with the configured portrait font, require no active animation for that fitting name, and then require circular scrolling for a longer name. A portrait build with `-DCONFIG_ZMAPFLOW_STATUS_SYNC=n` checks disconnect/connect/disconnect using only connection icons and battery, with layer text/icons hidden. Portrait pixel tests reflect the reading direction corrected after the author's hardware feedback.
 
-Portrait regressions enforce the same theme-small font (normally Montserrat 12) on every label/icon. With active Bluetooth they check at least 5px spacing for name/number-only, 3px for name+number, percentage 100% without scrolling, and zero animation for the fully fitting BASE state. UNIFORM_FRAME dumps the actual rendered full-battery/profile-2/BASE screen for pixel review. The horizontal screen retains its original 16/12 theme sizes.
+## Battery-first 16px portrait layout
+
+Portrait now uses the generated 8px-advance/16px-design font in `module/portrait_font.c`, with Montserrat 16 fallback for ZMK symbols. Tests require every label to use this font, every printable ASCII glyph to advance 8px and all glyph bounds (including battery/USB/check/X) to fit its 17px line. BASE and 100% must remain static within 32px. Battery/percentage precede connection; disconnect/connect/relay expiry must not shift those rows. The configured name-and-number layout reserves seven rows consistently (1px gaps); the six-row layout has 4px gaps.
+
+Regenerate deterministically from the pinned upstream LVGL source:
+
+```sh
+python3 scripts/generate_oled_font.py /path/to/lvgl/src/font/lv_font_unscii_16.c internal/zmkmodules/statussync/module/portrait_font.c
+python3 scripts/generate_oled_font.py --check /path/to/lvgl/src/font/lv_font_unscii_16.c internal/zmkmodules/statussync/module/portrait_font.c
+```
+
+The generator checks the upstream SHA-256, retains one column from each doubled pair, preserves row positions/baseline and packs 1bpp glyphs. `scripts/test_oled_font.py` covers non-byte-aligned row conversion and malformed inputs. The module carries the original LVGL MIT notice in LICENSE-LVGL.txt. Firmware source/export includes both font and notice.

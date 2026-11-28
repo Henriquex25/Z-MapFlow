@@ -12,6 +12,7 @@ config ZMAPFLOW_OLED_PORTRAIT
     default n
     depends on ZMK_DISPLAY && LV_Z_BITS_PER_PIXEL=1
     select LV_USE_LABEL
+    select LV_FONT_MONTSERRAT_16
     imply LV_USE_THEME_MONO
 
 config ZMAPFLOW_OLED_LAYER_STYLE
