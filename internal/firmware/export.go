@@ -9,7 +9,9 @@ import (
 	"z-mapflow/internal/storage"
 )
 
-// KeymapBundle includes Kconfig (queue size, pointing, power) and required headers.
+// KeymapBundle includes Kconfig, headers and plugin support files/snippets.
+// A portrait build needs its custom screen sources as well as build.yaml.
+// The existing West manifest stays user-owned; plugin dependencies are documented.
 // The selected path supplies the stem, including when the user renames the file.
 func KeymapBundle(path string, files []SourceFile) map[string][]byte {
 	result := map[string][]byte{path: []byte(files[0].Content)}
@@ -17,10 +19,14 @@ func KeymapBundle(path string, files []SourceFile) map[string][]byte {
 	for _, f := range files[1:] {
 		if f.Name == files[1].Name {
 			result[stem+".conf"] = []byte(f.Content)
+			continue
+		}
+		if f.Name == "west.yml" {
+			continue
 		}
 		if f.Name == "build.yaml" && filepath.Base(filepath.Dir(path)) == "config" {
 			result[filepath.Join(filepath.Dir(filepath.Dir(path)), f.Name)] = []byte(f.Content)
-		} else if strings.HasSuffix(f.Name, ".h") || f.Name == "build.yaml" {
+		} else {
 			result[filepath.Join(filepath.Dir(path), f.Name)] = []byte(f.Content)
 		}
 	}

@@ -10,6 +10,8 @@ Layers, macros, behaviors, combos and encoders are loaded. Omitted encoder rotat
 
 Local `.dtsi` includes, conditionals and function-like defines in the keymap require prior expansion. Import is not a general-purpose preprocessor for every ZMK repository. Advanced properties and child nodes without dedicated controls are preserved and remain subject to compiler validation.
 
+Exported `.keymap` bundles include the generated `.conf`, `build.yaml`, headers and plugin support files (including OLED snippets and custom screen sources). Keep those companion files together when using the configuration outside the app. Export does not replace an existing West manifest; external repositories still need the plugin dependencies and pinned ZMK revision.
+
 ## Flags and transports
 
 In **Settings**, configure available options and additional Kconfig flags such as `CONFIG_ZMK_STUDIO=y`. The Studio USB preset applies the required flags and snippet to the central target. Confirm controller compatibility.
@@ -38,7 +40,7 @@ Configure the same keyboard layout in your operating system. The app does not sw
 
 For Sofle v2, open **Settings → System layout and features → OLED orientation** and enable **Rotate Right OLED 180°** to turn the right screen toward you. The left OLED can be rotated independently. Both options start disabled and are available on the current and ZMK 0.3 profiles, **with or without a USB central dongle**. Enable **OLED status display** to change orientation; disabling the display retains your choices.
 
-Save, rebuild and flash the selected half. Changing orientation alone needs no pairing reset. The setting preserves the existing horizontal status layout, colors and font sizes; it does not add information to a screen that the selected profile does not normally provide. Only 0° and 180° are offered, not a portrait layout.
+Save, rebuild and flash the selected half. Changing orientation alone needs no pairing reset. The setting preserves the existing horizontal status layout, colors and font sizes; it does not add information to a screen that the selected profile does not normally provide.
 
 Orientation is stored per build target in the project and exported `build.yaml`, and survives switching between supported Sofle profiles. Changing the central/controller can still require the [separate pairing-reset workflow](./dongle); orientation alone does not change that topology.
 
@@ -65,3 +67,17 @@ Actions that are unavailable for the keyboard, invalid or recursive are disabled
 For a dongle's bootloader, see [the combo shortcut](./dongle#enter-the-dongle-bootloader-with-a-combo).
 
 Key and listed-parameter fields now use slots backed by the lower palette, filtered to the selected argument. Only the action-type selector remains a dropdown; advanced text entry is optional. See [choosing actions and parameters](./getting-started#choosing-actions-and-parameters).
+
+## Vertical OLED (experimental)
+
+![OLED layout and layer label settings](/images/z-mapflow-oled-settings.png)
+
+On the **current ZMK Sofle v2 profiles**, each half also has an **OLED layout** selector in **Settings → Keyboard and firmware → OLED orientation**. Choose **Vertical · 32×128** for the standard 0.91-inch 128×32 SSD1306. The ZMK 0.3 profile retains horizontal/180° support only; other keyboard plugins do not yet offer portrait mode.
+
+The vertical screen keeps the standard monochrome theme and icons: Montserrat 16 for connection/battery/layer icons and the layer number, Montserrat 12 for the name and battery percentage. It arranges connection, battery and layer in one column. Choose **Layer name**, **Layer number**, or **Name, then number below** independently per half. Numbers use the app's zero-based layer indices. Long names and status messages scroll continuously and loop; unchanged battery/status updates do not restart that scrolling. The existing **Rotate … OLED 180°** checkbox reverses either layout.
+
+With a central dongle, enable **Synchronize layer and connection with halves** to show the dongle's layer and output. Without the relay, a peripheral only shows its own battery and split connection (Connected/Waiting for central), not the central's layer or host output. The central half can show its local layer/output normally. The relay keeps its existing bounded layer-name payload; this change does not expand it.
+
+Save, rebuild and flash the changed half; the layout alone requires no pairing reset. If enabling synchronization for the first time, update the dongle and both halves as described in the [dongle guide](./dongle). Disabling Display preserves orientation/style for later use. Switching to a profile without portrait support removes its portrait settings.
+
+This mode uses software pixel rotation and is **pending physical OLED testing**. Automated pixel tests, emulation and firmware builds cannot establish contrast, reading direction or real-device scrolling quality. Keep the horizontal layout available as a fallback.

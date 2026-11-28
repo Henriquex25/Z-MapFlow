@@ -1047,5 +1047,17 @@
   "Choose below or drop an action.": "Escolha abaixo ou arraste uma ação.",
   "Click to choose, or drop an action here.": "Clique para escolher ou arraste uma ação para cá.",
   "Help": "Ajuda",
-  "Timing": "Tempos"
+  "Timing": "Tempos",
+  "{0} OLED layout": "Layout do OLED {0}",
+  "Horizontal (default)": "Horizontal (padrão)",
+  "Vertical · 32×128 (experimental)": "Vertical · 32×128 (experimental)",
+  "{0} layer label": "Identificação da camada — {0}",
+  "Layer number": "Número da camada",
+  "Name, then number below": "Nome e número abaixo",
+  "Rebuild and flash the changed half. No pairing reset needed.": "Recompile e grave a metade alterada. Não é preciso limpar o pareamento.",
+  "Vertical uses the standard theme fonts and icons. Long names and messages scroll continuously. A normal peripheral cannot show the central's layer; a dongle setup needs status synchronization. The 180° option reverses either layout. Hardware testing is pending.": "O modo vertical usa fontes e ícones do tema padrão. Nomes e mensagens longos rolam continuamente. Um periférico comum não conhece a camada do central; com dongle, ative a sincronização de status. A opção de 180° inverte qualquer layout. O teste no hardware está pendente.",
+  "Use the OLED orientation controls instead of manual portrait flags.": "Use os controles de orientação do OLED em vez de flags manuais para o modo vertical.",
+  "Portrait OLED requires a supported current ZMK keyboard target.": "O OLED vertical exige uma metade compatível com o perfil ZMK atual.",
+  "Choose one layer label style for a portrait OLED.": "Escolha um único estilo de identificação da camada para o OLED vertical.",
+  "This peripheral shows connection and battery.": "Este periférico exibe conexão e bateria."
 }

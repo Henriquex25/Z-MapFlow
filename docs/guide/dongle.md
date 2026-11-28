@@ -60,9 +60,9 @@ A controller can restart before the operating system confirms its last write. Fo
 
 Open **Settings → System layout and features → OLED orientation**. This control is shared by the Sofle profiles, with or without a dongle; see [OLED orientation](./configuration#oled-orientation). Enable **Rotate Right OLED 180°** to turn the right display toward you. Left and right can be selected independently; both start disabled. **OLED status display** must be enabled to change these controls.
 
-Save, rebuild and flash the selected half. Changing orientation alone does **not** require clearing pairing or flashing the dongle. The setting is saved with the project and exported build configuration, and works with synchronization on or off. It preserves the horizontal status layout, colors, font sizes and displayed information. This profile currently offers 0° and 180°; a portrait layout (90°/270°) is not provided.
+Save, rebuild and flash the selected half. Changing orientation alone does **not** require clearing pairing or flashing the dongle. The setting is saved with the project and exported build configuration, and works with synchronization on or off. It preserves the horizontal status layout, colors, font sizes and displayed information. The current ZMK profiles also offer an experimental [vertical 32×128 layout](./configuration#vertical-oled-experimental), with name/number selection and looping text.
 
-The Sofle SSD1306 overlay reverses both hardware scan directions on the selected target, using the display’s segment-remap and COM-direction properties. See the [pinned Zephyr SSD1306 binding](https://github.com/zephyrproject-rtos/zephyr/blob/v4.1.0/dts/bindings/display/solomon,ssd1306fb.yaml). No software pixel rotation is added.
+The Sofle SSD1306 overlay reverses both hardware scan directions on the selected target, using the display’s segment-remap and COM-direction properties. See the [pinned Zephyr SSD1306 binding](https://github.com/zephyrproject-rtos/zephyr/blob/v4.1.0/dts/bindings/display/solomon,ssd1306fb.yaml). The 180° checkbox uses hardware scan directions; the optional vertical layout additionally rotates pixels in software.
 
 ## Optional layer and connection synchronization
 

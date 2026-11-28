@@ -45,7 +45,14 @@ int main(void) {
     CHECK(lv_color_eq(lv_obj_get_style_bg_color(screen, 0), background));
     CHECK(lv_color_eq(lv_obj_get_style_text_color(screen, 0), foreground));
     CHECK(lv_obj_get_style_text_font(output, 0) == &lv_font_montserrat_16);
+#if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
+    CHECK(lv_obj_get_style_text_font(battery, 0) == &lv_font_montserrat_12);
+    CHECK(lv_display_get_horizontal_resolution(display) == 32);
+    CHECK(lv_display_get_vertical_resolution(display) == 128);
+    CHECK(lv_obj_get_child_count(screen) == 6);
+#else
     CHECK(lv_obj_get_style_text_font(battery, 0) == &lv_font_montserrat_16);
+#endif
     CHECK(lv_obj_get_style_text_font(layer, 0) == &lv_font_montserrat_12);
     CHECK(strcmp(lv_label_get_text(layer), "Waiting for dongle") == 0);
     CHECK(strcmp(lv_label_get_text(battery), "85%") == 0);
@@ -59,27 +66,70 @@ int main(void) {
         k_msleep(10);
     }
     CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_USB) == 0);
+#if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
+    lv_obj_t *number = lv_obj_get_child(screen,5);
+    for (int i=0;i<6;i++) {
+        lv_obj_t *label = lv_obj_get_child(screen,i);
+        printf("LABEL=%d x=%d y=%d w=%d h=%d\n", i, (int)lv_obj_get_x(label), (int)lv_obj_get_y(label),(int)lv_obj_get_width(label),(int)lv_obj_get_height(label));
+        CHECK(lv_obj_get_width(label) <= 32);
+        CHECK(lv_obj_get_x(label) >= 0 && lv_obj_get_y(label) >= 0);
+        CHECK(lv_obj_get_x(label)+lv_obj_get_width(label) <= 32);
+        CHECK(lv_obj_get_y(label)+lv_obj_get_height(label) <= 128);
+        CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+    }
+    CHECK(lv_obj_has_flag(layer,LV_OBJ_FLAG_HIDDEN) == (CONFIG_ZMAPFLOW_OLED_LAYER_STYLE==1));
+    CHECK(lv_obj_has_flag(number,LV_OBJ_FLAG_HIDDEN) == (CONFIG_ZMAPFLOW_OLED_LAYER_STYLE==0));
+    CHECK(strcmp(lv_label_get_text(number),"3")==0);
+    /* Dump real LVGL-rendered pixels for a reviewable portrait preview. */
+    extern const uint8_t *zms_portrait_frame(void);
+    printf("FRAME=");
+    for(int i=0;i<512;i++) printf("%02x",zms_portrait_frame()[i]);
+    puts("");
+#else
     CHECK(lv_obj_get_y(output) == 0 && lv_obj_get_y(battery) == 0);
     CHECK(lv_obj_get_x(battery) + lv_obj_get_width(battery) <= 128);
     CHECK(lv_obj_get_x(output) + lv_obj_get_width(output) < lv_obj_get_x(battery));
     CHECK(lv_obj_get_y(layer) >= 16 && lv_obj_get_y(layer) + lv_obj_get_height(layer) <= 32);
+#endif
     snapshot.packet.output = ZMS_OUTPUT_BLE;
     snapshot.packet.flags = ZMS_PROFILE_BONDED | ZMS_PROFILE_CONNECTED;
     zms_screen_smoke_update();
+#if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
+    CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI "\n2" LV_SYMBOL_OK) == 0);
+#else
     CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI " 2 " LV_SYMBOL_OK) == 0);
+#endif
     snapshot.packet.output = ZMS_OUTPUT_NONE;
     zms_screen_smoke_update();
+#if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
+    CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI "\n2" LV_SYMBOL_CLOSE) == 0);
+#else
     CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI " 2 " LV_SYMBOL_CLOSE) == 0);
+#endif
     snapshot.packet.flags = 0;
     zms_screen_smoke_update();
+#if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
+    CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI "\n2" LV_SYMBOL_SETTINGS) == 0);
+#else
     CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI " 2 " LV_SYMBOL_SETTINGS) == 0);
+#endif
     snapshot.packet.name[0] = '\0';
     zms_screen_smoke_update();
+#if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
+    CHECK(!lv_obj_has_flag(number,LV_OBJ_FLAG_HIDDEN));
+    CHECK(strcmp(lv_label_get_text(number),"3")==0);
+#else
     CHECK(strcmp(lv_label_get_text(layer), LV_SYMBOL_KEYBOARD " 3") == 0);
+#endif
     snapshot.valid = false;
     zms_screen_smoke_update();
     lv_timer_handler();
     CHECK(strcmp(lv_label_get_text(layer), "Waiting for dongle") == 0);
+#if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
+    CHECK(!lv_obj_has_flag(layer,LV_OBJ_FLAG_HIDDEN));
+    CHECK(lv_obj_has_flag(number,LV_OBJ_FLAG_HIDDEN));
+    CHECK(lv_anim_count_running() > 0);
+#endif
     /* An explicit inversion must still follow the same native theme. */
     theme = lv_theme_mono_init(display, true, CONFIG_LV_FONT_DEFAULT,
                                &lv_font_montserrat_12, CONFIG_LV_FONT_DEFAULT);

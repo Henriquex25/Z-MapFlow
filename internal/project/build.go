@@ -26,23 +26,39 @@ func TargetSettings(p models.Project, id string) models.BuildTarget {
 // Managed values are emitted last and validated before a build is accepted.
 func EffectiveTargetSettings(p models.Project, target models.Target) models.BuildTarget {
 	settings := TargetSettings(p, target.ID)
+	managed := map[string]string{}
+	for name, value := range target.Config {
+		managed[name] = value
+	}
+	for name, value := range PortraitDisplayConfig(p, target) {
+		managed[name] = value
+	}
+	if !p.Options.Display {
+		kept := []string{}
+		for _, s := range settings.Snippets {
+			if s != PortraitSnippet && s != "zmapflow-oled-layer-number" && s != "zmapflow-oled-layer-name-number" {
+				kept = append(kept, s)
+			}
+		}
+		settings.Snippets = kept
+	}
 	args := []string{}
 	for _, arg := range settings.CMakeArgs {
 		parts := cmakeArg.FindStringSubmatch(arg)
 		if len(parts) > 0 {
-			if _, managed := target.Config[parts[1]]; managed {
+			if _, exists := managed[parts[1]]; exists {
 				continue
 			}
 		}
 		args = append(args, arg)
 	}
-	names := make([]string, 0, len(target.Config))
-	for name := range target.Config {
+	names := make([]string, 0, len(managed))
+	for name := range managed {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		args = append(args, "-D"+name+"="+target.Config[name])
+		args = append(args, "-D"+name+"="+managed[name])
 	}
 	settings.CMakeArgs = args
 	return settings
@@ -68,7 +84,24 @@ func ValidateBuild(p models.Project, plugin models.Plugin) error {
 		}
 		seen[settings.TargetID] = true
 		used := map[string]bool{}
+		portrait, _ := PortraitStyle(settings)
+		styleCount := 0
 		for _, snippet := range settings.Snippets {
+			if snippet == PortraitSnippet || snippet == "zmapflow-oled-layer-number" || snippet == "zmapflow-oled-layer-name-number" {
+				supported := false
+				for _, feature := range variant.Features {
+					supported = supported || feature == "oled-portrait"
+				}
+				if !supported || (definition.Kind != "" && definition.Kind != "keyboard") {
+					return fmt.Errorf("Portrait OLED requires a supported current ZMK keyboard target.")
+				}
+				if snippet != PortraitSnippet {
+					styleCount++
+				}
+				if !portrait || styleCount > 1 {
+					return fmt.Errorf("Choose one layer label style for a portrait OLED.")
+				}
+			}
 			if snippet == "zmapflow-oled-flip-180" {
 				supported := false
 				for _, feature := range variant.Features {
@@ -90,6 +123,12 @@ func ValidateBuild(p models.Project, plugin models.Plugin) error {
 				return fmt.Errorf("argumento CMake inválido: use -DNOME=valor")
 			}
 			name := parts[1]
+			if strings.HasPrefix(name, "CONFIG_ZMAPFLOW_OLED_") {
+				return fmt.Errorf("Use the OLED orientation controls instead of manual portrait flags.")
+			}
+			if value, managed := PortraitDisplayConfig(p, definition)[name]; managed && value != parts[2] {
+				return fmt.Errorf("%s: %s=%s is required for the portrait screen", definition.Name, name, value)
+			}
 			if name == "CONFIG_ZMAPFLOW_STATUS_SYNC" {
 				return fmt.Errorf("use a opção de sincronização de estado em Configurações")
 			}

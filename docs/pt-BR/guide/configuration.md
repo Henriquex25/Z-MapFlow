@@ -10,6 +10,8 @@ Camadas, encoders, macros e comportamentos são carregados. Ausência de configu
 
 Includes locais `.dtsi`, condicionais e defines com parâmetros no próprio keymap exigem expansão prévia. Não há importação integral de qualquer repositório ZMK. A edição avançada preserva propriedades e subnós que não possuem formulário dedicado, sujeitos à validação do compilador.
 
+A exportação `.keymap` inclui `.conf`, `build.yaml`, headers e arquivos auxiliares do plugin, inclusive snippets e código do OLED. Mantenha esses arquivos juntos ao usar a configuração fora do app. A exportação não substitui o manifesto West existente; repositórios externos ainda precisam das dependências do plugin e da revisão ZMK indicada.
+
 ## Flags e transportes
 
 Na aba **Configurações**, ajuste as opções disponíveis e as flags Kconfig adicionais, por exemplo `CONFIG_ZMK_STUDIO=y`. O preset Studio USB configura o alvo central e o snippet necessário; revise a compatibilidade da sua controladora.
@@ -38,7 +40,7 @@ Configure o mesmo layout de teclado no sistema operacional. O app não altera es
 
 No Sofle v2, abra **Configurações → Layout do sistema e recursos → Orientação do OLED** e ative **Girar OLED Direita em 180°** para virar a tela direita na sua direção. A esquerda pode ser girada independentemente. As duas opções começam desativadas e estão disponíveis nos perfis atual e ZMK 0.3, **com ou sem dongle USB central**. Habilite **OLED com status** para alterar a orientação; desativar o display preserva suas escolhas.
 
-Salve, recompile e grave a metade escolhida. Alterar somente a orientação não exige limpar o pareamento. O layout horizontal, as cores e os tamanhos das fontes são preservados; a rotação não acrescenta informações que o perfil escolhido normalmente não exibe. Há opções de 0° e 180°, sem layout vertical.
+Salve, recompile e grave a metade escolhida. Alterar somente a orientação não exige limpar o pareamento. O layout horizontal, as cores e os tamanhos das fontes são preservados; a rotação não acrescenta informações que o perfil escolhido normalmente não exibe.
 
 A orientação fica salva por alvo de build no projeto e no `build.yaml` exportado, e permanece ao trocar entre perfis Sofle compatíveis. Mudar a central/controladora ainda pode exigir o [fluxo separado de limpeza de pareamento](./dongle); alterar apenas a orientação não modifica essa organização.
 
@@ -67,3 +69,17 @@ Para o bootloader do dongle, veja [o atalho por combo](./dongle#entrar-no-bootlo
 Clique no seletor de comportamento e digite um nome, código ou grupo, como `bootloader` ou `Macros`. Use as setas e Enter, ou clique em um resultado. Escape cancela a busca; apenas digitar não altera o binding. Listas longas exibem somente as opções visíveis. O campo opcional **Parâmetro avançado** aceita atalhos validados, como `LC(A)`.
 
 Campos de teclas e parâmetros de lista usam slots ligados à paleta inferior, filtrada para o argumento selecionado. O tipo de ação continua sendo escolhido em dropdown; a entrada de texto avançado é opcional. Consulte [escolher ações e parâmetros](./getting-started#escolher-acoes-e-parametros).
+
+## OLED vertical (experimental)
+
+![Configurações de layout do OLED e identificação da camada](/images/z-mapflow-oled-settings.png)
+
+Nos **perfis Sofle v2 com ZMK atual**, cada metade também possui o seletor **Layout do OLED** em **Configurações → Teclado e firmware → Orientação do OLED**. Escolha **Vertical · 32×128** para o SSD1306 padrão de 0,91 polegada e 128×32 pixels. O perfil ZMK 0.3 mantém apenas horizontal/180°; os demais plugins ainda não oferecem o modo vertical.
+
+A tela vertical mantém o tema monocromático e os ícones padrão: Montserrat 16 para ícones de conexão/bateria/camada e o número da camada, Montserrat 12 para o nome e a porcentagem de bateria. Conexão, bateria e camada ficam em uma coluna. Escolha **Nome da camada**, **Número da camada** ou **Nome e número abaixo** por metade. Os números usam os índices do app, começando em zero. Nomes e mensagens longos rolam continuamente e reiniciam ao chegar ao fim; atualizações sem alteração de texto não reiniciam essa rolagem. **Girar OLED … em 180°** inverte qualquer um dos layouts.
+
+Com dongle central, ative **Sincronizar camada e conexão com as metades** para exibir a camada e a saída do dongle. Sem sincronização, o periférico mostra apenas a própria bateria e a conexão split (Connected/Waiting for central), sem inventar a camada ou a saída do central. A metade central mostra sua camada/saída local normalmente. A sincronização mantém o limite existente do nome de camada transmitido; essa mudança não aumenta o pacote.
+
+Salve, recompile e grave a metade alterada; mudar só o layout não exige limpar o pareamento. Ao ativar a sincronização pela primeira vez, atualize dongle e metades como no [guia do dongle](./dongle). Desativar o display preserva orientação e estilo. Trocar para um perfil sem suporte vertical remove esses ajustes.
+
+O modo usa rotação dos pixels por software e está **pendente de teste no OLED físico**. Testes de pixels, emulação e compilação não comprovam contraste, direção de leitura ou qualidade da rolagem no dispositivo. O modo horizontal continua disponível como alternativa.

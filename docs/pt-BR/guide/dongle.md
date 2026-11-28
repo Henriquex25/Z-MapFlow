@@ -61,9 +61,9 @@ A controladora pode reiniciar antes de o sistema confirmar a última escrita. No
 
 Abra **Configurações → Layout do sistema e recursos → Orientação do OLED**. O controle é compartilhado pelos perfis Sofle, com ou sem dongle; veja [orientação do OLED](./configuration#orientacao-do-oled). Ative **Girar OLED Direita em 180°** para virar a tela direita na sua direção. Esquerda e direita são independentes e começam desativadas. **OLED com status** deve estar habilitado para alterar esses controles.
 
-Salve, recompile e grave a metade escolhida. Alterar somente a orientação **não** exige limpar o pareamento nem gravar o dongle. A opção é salva no projeto e na configuração de build exportada, e funciona com a sincronização ligada ou desligada. O layout horizontal, as cores, os tamanhos das fontes e as informações são preservados. Este perfil oferece 0° e 180°; não há layout vertical de 90°/270° nesta implementação.
+Salve, recompile e grave a metade escolhida. Alterar somente a orientação **não** exige limpar o pareamento nem gravar o dongle. A opção é salva no projeto e na configuração de build exportada, e funciona com a sincronização ligada ou desligada. O layout horizontal, as cores, os tamanhos das fontes e as informações são preservados. Os perfis com ZMK atual também oferecem o [layout vertical experimental](./configuration#oled-vertical-experimental), com escolha de nome/número e rolagem contínua.
 
-O overlay SSD1306 do Sofle inverte as duas direções de varredura do hardware somente no alvo escolhido, pelas propriedades de segment-remap e direção COM. Veja o [binding SSD1306 da versão Zephyr usada](https://github.com/zephyrproject-rtos/zephyr/blob/v4.1.0/dts/bindings/display/solomon,ssd1306fb.yaml). Não há rotação dos pixels por software.
+O overlay SSD1306 do Sofle inverte as duas direções de varredura do hardware somente no alvo escolhido, pelas propriedades de segment-remap e direção COM. Veja o [binding SSD1306 da versão Zephyr usada](https://github.com/zephyrproject-rtos/zephyr/blob/v4.1.0/dts/bindings/display/solomon,ssd1306fb.yaml). A opção de 180° usa a varredura do hardware; o layout vertical opcional também rotaciona os pixels por software.
 
 ## Sincronização opcional de camada e conexão
 

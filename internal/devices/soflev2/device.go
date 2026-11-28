@@ -108,6 +108,10 @@ func (d *Device) Descriptor() models.Plugin {
 	// Include the XIAO reset on current profiles so a retired mixed-board dongle
 	// can be cleaned safely when returning to a half-central setup.
 	modern.Targets = append(modern.Targets, models.Target{ID: "settings_reset_xiao", Controller: "xiao_ble", Kind: "settings-reset", Name: "Reset XIAO pairing", Board: "xiao_ble//zmk", Shield: "settings_reset", Artifact: "sofle-xiao-settings-reset.uf2", Config: map[string]string{"CONFIG_ZMK_SETTINGS_RESET_ON_START": "y"}})
+	modern.Features = append(modern.Features, "oled-portrait")
+	for name, content := range portraitDisplayFiles() {
+		modern.Files[name] = content
+	}
 	modern.BootloaderBoards = append(append([]string{}, modern.BootloaderBoards...), "XIAO", "Seeed")
 	dongle := dongleVariant(modern)
 	xiao := dongleVariant(modern)

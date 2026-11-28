@@ -2650,3 +2650,24 @@ input[type="checkbox"]:focus-visible {
   color: var(--accent);
   background: var(--accent-soft);
 }
+
+.oled-target-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 260px;
+  flex: 1 1 260px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.oled-target-settings > label:has(select) {
+  display: grid;
+  gap: 6px;
+}
+.oled-target-settings > label:has(input) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}

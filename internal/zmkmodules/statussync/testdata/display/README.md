@@ -10,3 +10,11 @@ west build -d /tmp/zmapflow-display-smoke -t run
 ```
 
 Expect `POOL=8192 DISPLAY_READY=1` and `SCREEN_OK`. The test initializes the same monochrome theme as ZMK, compares the screen's colors to a native root, checks inversion, the standard Montserrat 16/12 fonts, USB/Bluetooth symbols, battery and nonoverlapping 128×32 layout, then exercises 100 updates and stale state. QEMU stays idle after the marker; exit with Ctrl+A, X. The default comes from the real synchronization module Kconfig. The former 2048-byte configuration failed during screen creation. An explicit `-DCONFIG_LV_Z_MEM_POOL_SIZE=2048` reproduces insufficient allocation; production module CMake now rejects that size instead of building it.
+
+## Portrait screen
+
+Build with `-DCONFIG_ZMAPFLOW_OLED_PORTRAIT=y -DCONFIG_ZMAPFLOW_OLED_LAYER_STYLE=2` after `--` to exercise the actual software rotation and six-label 32×128 screen. Style 0 is name, 1 number, 2 name and number. The portrait default heap is 12288 bytes; its production CMake enforces that minimum. The test uses UTF-8, matching ZMK, so symbol glyphs are rendered as icons.
+
+The assertions cover both native theme fonts, bounds, style visibility, missing-name fallback, waiting/stale state and circular animations. `FRAME=` dumps 512 bytes from the actual flush buffer (128×32, vertical tiles, MSB first in this dummy driver) for pixel inspection. `ZMS_SCREEN_SMOKE` exposes that buffer only in this test build. Host tests additionally cover every rotated pixel, both monochrome polarities, both bit orders and both packing layouts. Emulation does not establish physical panel polarity, reading direction or radio behavior.
+
+Run the original horizontal test again without the portrait flags to check the relay screen remains compatible. The production module is also compiled on current half-central Sofle profiles: local state on the central, connection/battery only on its peripheral. The relay itself remains opt-in.

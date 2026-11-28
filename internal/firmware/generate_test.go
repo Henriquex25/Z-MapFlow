@@ -171,8 +171,21 @@ func TestDockerIntegration(t *testing.T) {
 	}
 	p.Options.PeripheralStatusSync = os.Getenv("ZMAPFLOW_DOCKER_STATUS_SYNC") == "1"
 	for _, half := range []string{"left", "right"} {
+		settings := models.BuildTarget{TargetID: half}
 		if os.Getenv("ZMAPFLOW_DOCKER_ROTATE_"+strings.ToUpper(half)) == "1" {
-			p.BuildTargets = append(p.BuildTargets, models.BuildTarget{TargetID: half, Snippets: []string{"zmapflow-oled-flip-180"}})
+			settings.Snippets = append(settings.Snippets, "zmapflow-oled-flip-180")
+		}
+		if style := os.Getenv("ZMAPFLOW_DOCKER_PORTRAIT_" + strings.ToUpper(half)); style != "" {
+			settings.Snippets = append(settings.Snippets, project.PortraitSnippet)
+			if style == "number" {
+				settings.Snippets = append(settings.Snippets, "zmapflow-oled-layer-number")
+			}
+			if style == "both" {
+				settings.Snippets = append(settings.Snippets, "zmapflow-oled-layer-name-number")
+			}
+		}
+		if len(settings.Snippets) > 0 {
+			p.BuildTargets = append(p.BuildTargets, settings)
 		}
 	}
 	if os.Getenv("ZMAPFLOW_DOCKER_DONGLE_OPTIONS") == "1" {

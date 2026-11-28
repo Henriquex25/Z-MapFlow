@@ -209,3 +209,9 @@ Copy this checklist into keyboard-plugin PRs. Mark each item **Passed**, **Faile
 Attach build logs, a layout screenshot and a short physical-test report. If hardware is unavailable, say so and invite an owner to test; keep experimental support clearly labelled. Never include private pairing data or unreviewed key-event logs.
 
 Firmware logging can be enabled per target under **Settings → Diagnostics**. Stable target IDs and accurate role metadata are needed for update advice. See [diagnostics](./guide/diagnostics).
+
+### Experimental portrait OLED contract
+
+The `oled-portrait` variant feature is currently declared only by the current-ZMK Sofle profiles. It requires the common status module, the portrait/style snippets and an LVGL 9 monochrome 128×32 SSD1306 target. The UI turns that physical frame into a logical 32×128 layout; screenless dongle/reset targets must never offer these controls. `oled-rotate-180` supplies independent scan-direction reversal. Do not advertise portrait support merely because a plugin has the `display` capability.
+
+Portrait settings use the existing per-target snippet list and round-trip through project JSON/build.yaml. The build service selects a single custom screen and filters portrait snippets while Display is disabled. A normal peripheral exposes connection/battery only; remote layer/output requires the optional relay. Validate rotated pixels, partial refreshes, both monochrome polarities, text bounds and looping messages, plus real-device orientation before claiming physical support. See the [display smoke test](https://github.com/Henriquex25/Z-MapFlow/tree/main/internal/zmkmodules/statussync/testdata/display).

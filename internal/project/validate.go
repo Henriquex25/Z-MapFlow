@@ -464,6 +464,9 @@ func Validate(p models.Project, r *devices.Registry) error {
 	for _, line := range strings.Split(p.ExtraConfig, "\n") {
 		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
 		key = strings.TrimSpace(key)
+		if strings.HasPrefix(key, "CONFIG_ZMAPFLOW_OLED_") || strings.HasPrefix(strings.TrimSpace(line), "# CONFIG_ZMAPFLOW_OLED_") {
+			return fmt.Errorf("Use the OLED orientation controls instead of manual portrait flags.")
+		}
 		if (ok && key == "CONFIG_ZMAPFLOW_STATUS_SYNC") || strings.TrimSpace(line) == "# CONFIG_ZMAPFLOW_STATUS_SYNC is not set" {
 			return fmt.Errorf("use a opção de sincronização de estado em Configurações")
 		}

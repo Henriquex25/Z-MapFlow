@@ -261,6 +261,11 @@ func ImportBuildMatrix(source string, p models.Project, registry *devices.Regist
 					if t.ID == id {
 						value, known := t.Config[match[1]]
 						managed = known && value == match[2]
+						candidate := p
+						candidate.BuildTargets = []models.BuildTarget{settings}
+						if value, known := project.PortraitDisplayConfig(candidate, t)[match[1]]; known {
+							managed = value == match[2]
+						}
 					}
 				}
 			}

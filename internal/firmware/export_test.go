@@ -19,11 +19,17 @@ func TestKeymapBundlePreservesConfigAndProtectsCompanionFiles(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "renamed.keymap")
 	bundle := KeymapBundle(path, files)
-	if len(bundle) != 4 {
-		t.Fatalf("bundle: %+v", bundle)
+	expected := len(files) - 1 // West manifest remains user-owned.
+	if len(bundle) != expected {
+		t.Fatalf("bundle missing required companion files: %d", len(bundle))
 	}
 	if e = WriteKeymapBundle(path, bundle, false); e != nil {
 		t.Fatal(e)
+	}
+	for _, name := range []string{"zephyr/module.yml", "zmapflow-status/screen.c", "zmapflow-status/portrait.c", "snippets/zmapflow-oled-portrait/snippet.yml", "snippets/zmapflow-oled-portrait/display.conf"} {
+		if _, e := os.Stat(filepath.Join(filepath.Dir(path), filepath.FromSlash(name))); e != nil {
+			t.Fatalf("missing display support file %s: %v", name, e)
+		}
 	}
 	conf, e := os.ReadFile(strings.TrimSuffix(path, ".keymap") + ".conf")
 	if e != nil {
