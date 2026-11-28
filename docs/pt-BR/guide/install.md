@@ -88,6 +88,10 @@ Você pode reutilizar o arquivo que já baixou. A instalação termina quando ap
 
 Ao iniciar, o aplicativo consulta a última release pública estável do repositório oficial. Ao encontrar uma versão mais recente, mostra um pop-up. Você pode fechar com **Agora não** ou escolher **Atualizar**.
 
+Abra **Novidades desta versão** para ler a descrição da release do GitHub com formatação Markdown: títulos, listas, links, tabelas, checklists e blocos de código. Os links abrem no navegador. As notas mantêm o idioma escrito pelo autor da release.
+
+![Aviso de atualização com notas do GitHub formatadas](/images/z-mapflow-release-notes.png)
+
 Havendo alterações, o botão é **Salvar e atualizar**. Corrija campos inválidos antes de prosseguir. Compilações e gravações em andamento devem terminar ou ser canceladas primeiro.
 
 O aplicativo baixa o executável correspondente ao sistema e arquitetura, confere tamanho, SHA-256 e o digest do GitHub quando disponível, verifica o formato e a arquitetura do executável (ELF no Linux, PE no Windows) e executa uma conferência de versão sem abrir a interface (incluindo bibliotecas necessárias), instala e reinicia. O executável anterior fica como `z-mapflow.previous`. Uma falha na substituição ou ao iniciar o novo processo restaura o anterior.

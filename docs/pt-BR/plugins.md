@@ -127,3 +127,9 @@ Copie esta lista para PRs de plugins. Informe **Passou**, **Falhou**, **Não tes
 Anexe logs de compilação, uma imagem do layout e um relato do teste físico. Se não tiver o hardware, informe isso e convide quem possui o modelo para testar; identifique o suporte experimental. Não inclua dados privados de pareamento nem logs de teclas sem revisá-los.
 
 Os logs USB podem ser habilitados por alvo em **Configurações → Diagnóstico**. A orientação de atualização depende de IDs estáveis e papéis central/periférico corretos. Consulte o [diagnóstico](./guide/diagnostics).
+
+### Contrato experimental do OLED vertical
+
+A feature de variante `oled-portrait` está declarada apenas nos perfis Sofle com ZMK atual. Exige o módulo compartilhado de status, os snippets de layout/estilo e um SSD1306 monocromático de 128×32 com LVGL 9. O app renderiza um layout lógico de 32×128; alvos de dongle/reset sem tela não podem oferecer esses controles. `oled-rotate-180` permite inverter a varredura independentemente. A capability `display`, sozinha, não garante suporte vertical.
+
+Os ajustes usam os snippets por alvo já existentes e são preservados no JSON/build.yaml. A compilação seleciona uma única tela customizada e omite os snippets verticais quando Display está desligado. O periférico comum exibe apenas conexão/bateria; camada e saída remotas exigem sincronização. Valide pixels, atualizações parciais, as duas polaridades monocromáticas, limites do texto e rolagem; teste a orientação no hardware antes de declarar suporte físico. Veja o [teste emulado do display](https://github.com/Henriquex25/Z-MapFlow/tree/main/internal/zmkmodules/statussync/testdata/display).

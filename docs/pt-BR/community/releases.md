@@ -49,3 +49,7 @@ Baixe os assets do draft, instale num perfil temporário e confirme abertura, ve
 ## Fonte única da versão
 
 Altere apenas `VERSION` na raiz. A entrada do aplicativo incorpora esse arquivo; CLI, versão no cabeçalho, atualizador, metadados nativos e empacotamento leem esse valor. O workflow deriva a tag desse arquivo e deixa a publicação para revisão manual. Use `python3 scripts/wails.py build -tags webkit2_41` para gerar os metadados nativos a partir da versão central.
+
+## Notas da versão no app
+
+O aviso de atualização renderiza a descrição da release como Markdown, incluindo tabelas, tarefas, texto riscado, URLs automáticas e notas de rodapé. Ao editar um rascunho, use títulos, listas, links e blocos de código em Markdown. HTML e comentários HTML gerados são ignorados; escreva em Markdown o conteúdo que precisa aparecer no app. Links web abrem no navegador e as notas mantêm o idioma do autor. O renderizador é carregado somente ao expandir as notas.

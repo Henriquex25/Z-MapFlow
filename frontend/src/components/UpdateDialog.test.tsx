@@ -13,6 +13,7 @@ vi.mock("../services/api", () => ({
     installUpdate: vi.fn(),
     status: vi.fn(),
     save: vi.fn(),
+    openReleaseLink: vi.fn(),
   },
 }));
 const available = {
@@ -47,6 +48,32 @@ it("checks once on startup even under StrictMode and lets the user dismiss", asy
   expect(api.checkUpdates).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "Not now" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(api.installUpdate).not.toHaveBeenCalled();
+});
+
+it("renders formatted release notes on expansion and resets them after dismissal", async () => {
+  vi.mocked(api.checkUpdates).mockResolvedValue({
+    ...available,
+    notes:
+      "<!-- generated notes -->\n## What's Changed\n\n- **OLED improvements** in [PR #14](https://github.com/Henriquex25/Z-MapFlow/pull/14)",
+  });
+  render(<UpdateDialog />);
+  const summary = await screen.findByText("What’s new in this release");
+  expect(screen.queryByRole("heading", { name: "What's Changed" })).not.toBeInTheDocument();
+  fireEvent.click(summary);
+  expect(await screen.findByRole("heading", { name: "What's Changed" })).toBeVisible();
+  expect(screen.getByText("OLED improvements").tagName).toBe("STRONG");
+  fireEvent.click(screen.getByRole("link", { name: "PR #14" }));
+  expect(api.openReleaseLink).toHaveBeenCalledWith(
+    "https://github.com/Henriquex25/Z-MapFlow/pull/14",
+  );
+  expect(screen.getByRole("button", { name: "Update" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+  await screen.findByRole("dialog");
+  expect(screen.getByText("What’s new in this release").closest("details")).not.toHaveAttribute(
+    "open",
+  );
   expect(api.installUpdate).not.toHaveBeenCalled();
 });
 

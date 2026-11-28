@@ -1,4 +1,11 @@
-import { oledRotationTargets, OLED_ROTATION_SNIPPET } from "./oledRotation";
+import {
+  oledRotationTargets,
+  OLED_ROTATION_SNIPPET,
+  OLED_PORTRAIT_SNIPPET,
+  OLED_NUMBER_SNIPPET,
+  OLED_NAME_NUMBER_SNIPPET,
+  OLED_PORTRAIT_SNIPPETS,
+} from "./oledRotation";
 import type { Plugin, Project } from "../types/keyboard";
 import { tr } from "../i18n";
 import { configEntries, enableStudioUSB } from "./firmwareSettings";
@@ -19,6 +26,21 @@ export function managedTargetConfig(
       CONFIG_ZMK_WIDGET_BATTERY_STATUS: "n",
       CONFIG_ZMK_WIDGET_BATTERY_STATUS_SHOW_PERCENTAGE: "n",
       CONFIG_ZMK_WIDGET_OUTPUT_STATUS: "n",
+    });
+  }
+  if (
+    p.options.display &&
+    p.buildTargets?.find((t) => t.targetId === target.id)?.snippets?.includes(OLED_PORTRAIT_SNIPPET)
+  ) {
+    Object.assign(config, {
+      CONFIG_ZMK_DISPLAY_STATUS_SCREEN_BUILT_IN: "n",
+      CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM: "y",
+      CONFIG_ZMK_DISPLAY_WORK_QUEUE_DEDICATED: "y",
+      CONFIG_ZMK_WIDGET_LAYER_STATUS: "n",
+      CONFIG_ZMK_WIDGET_BATTERY_STATUS: "n",
+      CONFIG_ZMK_WIDGET_BATTERY_STATUS_SHOW_PERCENTAGE: "n",
+      CONFIG_ZMK_WIDGET_OUTPUT_STATUS: "n",
+      CONFIG_ZMK_WIDGET_PERIPHERAL_STATUS: "n",
     });
   }
   return config;
@@ -50,6 +72,8 @@ export function changeHardwareVariant(p: Project, plugin: Plugin, id: string) {
   if (p.buildTargets)
     p.buildTargets = p.buildTargets.filter((s) => next.targets.some((t) => t.id === s.targetId));
   for (const settings of p.buildTargets ?? []) {
+    if (!next.features?.includes("oled-portrait"))
+      settings.snippets = settings.snippets?.filter((s) => !OLED_PORTRAIT_SNIPPETS.includes(s));
     if (!oledRotationTargets(next).some((t) => t.id === settings.targetId))
       settings.snippets = settings.snippets?.filter((s) => s !== OLED_ROTATION_SNIPPET);
     const managed = previous?.targets.find((t) => t.id === settings.targetId)?.config ?? {};
@@ -69,8 +93,24 @@ export function hardwareConfigError(p: Project, plugin: Plugin | null) {
     return tr("Peripheral status synchronization is not supported by this profile.");
   if (configEntries(p.extraConfig ?? "").some((f) => f.name === "CONFIG_ZMAPFLOW_STATUS_SYNC"))
     return tr("CONFIG_ZMAPFLOW_STATUS_SYNC: use the synchronization option.");
+  if (configEntries(p.extraConfig ?? "").some((f) => f.name.startsWith("CONFIG_ZMAPFLOW_OLED_")))
+    return tr("Use the OLED orientation controls instead of manual portrait flags.");
   for (const settings of p.buildTargets ?? []) {
     const target = variant?.targets.find((t) => t.id === settings.targetId);
+    const snippets = settings.snippets ?? [];
+    if (snippets.some((s) => OLED_PORTRAIT_SNIPPETS.includes(s))) {
+      if (
+        !variant?.features?.includes("oled-portrait") ||
+        !target ||
+        (target.kind && target.kind !== "keyboard")
+      )
+        return tr("Portrait OLED requires a supported current ZMK keyboard target.");
+      if (
+        !snippets.includes(OLED_PORTRAIT_SNIPPET) ||
+        (snippets.includes(OLED_NUMBER_SNIPPET) && snippets.includes(OLED_NAME_NUMBER_SNIPPET))
+      )
+        return tr("Choose one layer label style for a portrait OLED.");
+    }
     if (
       settings.snippets?.includes(OLED_ROTATION_SNIPPET) &&
       !oledRotationTargets(variant).some((t) => t.id === settings.targetId)
@@ -78,6 +118,8 @@ export function hardwareConfigError(p: Project, plugin: Plugin | null) {
       return tr("OLED rotation requires a supported keyboard display target.");
     for (const arg of settings.cmakeArgs ?? []) {
       const parts = /^-D(CONFIG_[A-Za-z0-9_]+)(?::[^=]+)?=(.*)$/.exec(arg);
+      if (parts?.[1].startsWith("CONFIG_ZMAPFLOW_OLED_"))
+        return tr("Use the OLED orientation controls instead of manual portrait flags.");
       if (parts?.[1] === "CONFIG_ZMAPFLOW_STATUS_SYNC")
         return tr("CONFIG_ZMAPFLOW_STATUS_SYNC: use the synchronization option.");
       const expected = parts && target ? managedTargetConfig(p, target)[parts[1]] : undefined;

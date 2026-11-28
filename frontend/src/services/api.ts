@@ -40,6 +40,10 @@ export const api = {
   checkUpdates: go.CheckForUpdates,
   updateProgress: go.GetUpdateProgress,
   installUpdate: go.InstallUpdate,
+  openReleaseLink: (url: string) => {
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") BrowserOpenURL(parsed.href);
+  },
   load: (): Promise<Session> => go.LoadProject(),
   newProject: (id: string): Promise<Session> => go.NewProject(id),
   plugins: (): Promise<Plugin[]> => go.ListPlugins(),

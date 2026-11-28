@@ -76,3 +76,84 @@ it("never offers or accepts rotation for a screenless dongle or reset image", ()
   act(() => useAppPreferences.setState({ locale: "pt-BR" }));
   expect(screen.getByRole("checkbox", { name: "Girar OLED Direita em 180°" })).toBeVisible();
 });
+it("keeps portrait layout and layer styles target-specific, including disabled displays", () => {
+  const session = setup();
+  for (const v of session.plugin.variants) v.features!.push("oled-portrait");
+  session.plugin.variants[0].features!.push("peripheral-status-sync");
+  session.project.options.peripheralStatusSync = true;
+  useKeyboardStore.getState().initialize(session);
+  render(<OledOrientation variant={session.plugin.variants[0]} />);
+  const left = screen.getByRole("combobox", { name: "Left OLED layout" });
+  const right = screen.getByRole("combobox", { name: "Right OLED layout" });
+  fireEvent.change(right, { target: { value: "portrait" } });
+  const style = screen.getByRole("combobox", { name: "Right layer label" });
+  fireEvent.change(style, { target: { value: "both" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Invert Right vertical OLED" }));
+  let p = useKeyboardStore.getState().project!;
+  expect(p.buildTargets).toEqual([
+    {
+      targetId: "right",
+      snippets: [
+        "zmapflow-oled-portrait",
+        "zmapflow-oled-layer-name-number",
+        OLED_ROTATION_SNIPPET,
+      ],
+    },
+  ]);
+  expect(left).toHaveValue("horizontal");
+  act(() =>
+    useKeyboardStore.getState().edit((project) => {
+      project.options.peripheralStatusSync = false;
+    }),
+  );
+  expect(screen.queryByRole("combobox", { name: "Right layer label" })).not.toBeInTheDocument();
+  expect(screen.getByText("This peripheral shows connection and battery.")).toBeVisible();
+  act(() =>
+    useKeyboardStore.getState().edit((project) => {
+      project.options.peripheralStatusSync = true;
+    }),
+  );
+  expect(screen.getByRole("combobox", { name: "Right layer label" })).toHaveValue("both");
+  expect(hardwareConfigError(p, session.plugin)).toBe("");
+  const preserved = structuredClone(p.buildTargets);
+  act(() =>
+    useKeyboardStore.getState().edit((project) => {
+      project.options.display = false;
+    }),
+  );
+  expect(right).toBeDisabled();
+  expect(screen.getByRole("combobox", { name: "Right layer label" })).toBeDisabled();
+  expect(useKeyboardStore.getState().project!.buildTargets).toEqual(preserved);
+  act(() =>
+    useKeyboardStore.getState().edit((project) => {
+      project.options.display = true;
+    }),
+  );
+  fireEvent.change(right, { target: { value: "horizontal" } });
+  expect(screen.queryByRole("combobox", { name: "Right layer label" })).not.toBeInTheDocument();
+  p = useKeyboardStore.getState().project!;
+  expect(p.buildTargets![0].snippets).toEqual([OLED_ROTATION_SNIPPET]);
+});
+it("removes unsupported portrait choices on legacy variants and rejects invalid targets/styles", () => {
+  const session = setup();
+  session.plugin.variants[0].features!.push("oled-portrait");
+  const p = session.project;
+  for (const targetId of ["dongle", "settings_reset"]) {
+    p.buildTargets = [{ targetId, snippets: ["zmapflow-oled-portrait"] }];
+    expect(hardwareConfigError(p, session.plugin)).toContain("supported current ZMK");
+  }
+  p.buildTargets = [
+    {
+      targetId: "right",
+      snippets: [
+        "other",
+        "zmapflow-oled-portrait",
+        "zmapflow-oled-layer-number",
+        "zmapflow-oled-layer-name-number",
+      ],
+    },
+  ];
+  expect(hardwareConfigError(p, session.plugin)).toContain("one layer label style");
+  changeHardwareVariant(p, session.plugin, "dongle");
+  expect(p.buildTargets![0].snippets).toEqual(["other"]);
+});

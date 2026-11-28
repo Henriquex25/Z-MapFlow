@@ -92,6 +92,10 @@ The current app version appears beside the app name in the header.
 
 At startup, the app checks the latest public stable release from the official repository. A popup lets you choose **Not now** or **Update**. If your project has unsaved changes, choose **Save and update**. Imported projects that have never been saved are saved too.
 
+Expand **What’s new in this release** to read the GitHub release body with Markdown formatting: headings, lists, links, tables, checklists and code blocks. Links open in your browser. Notes remain in the language written by the release author.
+
+![Update dialog with formatted GitHub release notes](/images/z-mapflow-release-notes.png)
+
 Correct invalid fields first. Firmware builds and transfers must finish or be cancelled before updating.
 
 The updater selects the asset for your OS/architecture, verifies its size, SHA-256 and GitHub digest when available, checks the executable format and architecture (Linux ELF or Windows PE), and runs a version probe to check runtime dependencies. It makes a complete `.previous` backup, replaces the executable atomically and restarts after the old process exits. Immediate replacement or restart failures restore the previous executable.

@@ -255,7 +255,7 @@ func TestOledRotationIsTargetSpecificAcrossSofleProfiles(t *testing.T) {
 				if !strings.Contains(generated["zephyr/module.yml"], "snippet_root: .") || !strings.Contains(generated["snippets/zmapflow-oled-flip-180/flip.overlay"], "/delete-property/ segment-remap") || !strings.Contains(generated["snippets/zmapflow-oled-flip-180/flip.overlay"], "/delete-property/ com-invdir") {
 					t.Fatal("missing hardware orientation snippet")
 				}
-				if !strings.Contains(profile, "dongle") && strings.Contains(generated["zephyr/module.yml"], "zmapflow-status") {
+				if profile == "nice_nano_v2_legacy" && strings.Contains(generated["zephyr/module.yml"], "zmapflow-status") {
 					t.Fatal("status sync module leaked into ordinary profile")
 				}
 				if strings.Contains(generated["sofle.keymap"], "segment-remap") {

@@ -59,3 +59,20 @@ func TestWireProtocolOnHost(t *testing.T) {
 		t.Fatalf("protocol: %v\n%s", err, out)
 	}
 }
+
+func TestPortraitPixelMapping(t *testing.T) {
+	cc, err := exec.LookPath("cc")
+	if err != nil {
+		t.Skip("host compiler unavailable")
+	}
+	if _, err := os.ReadFile("testdata/portrait_test.c"); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(t.TempDir(), "portrait-test")
+	if out, err := exec.Command(cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-Imodule/include", "testdata/portrait_test.c", "-o", bin).CombinedOutput(); err != nil {
+		t.Fatalf("compile: %v\n%s", err, out)
+	}
+	if out, err := exec.Command(bin).CombinedOutput(); err != nil {
+		t.Fatalf("pixels: %v\n%s", err, out)
+	}
+}
