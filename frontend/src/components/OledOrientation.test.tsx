@@ -88,7 +88,7 @@ it("keeps portrait layout and layer styles target-specific, including disabled d
   fireEvent.change(right, { target: { value: "portrait" } });
   const style = screen.getByRole("combobox", { name: "Right layer label" });
   fireEvent.change(style, { target: { value: "both" } });
-  fireEvent.click(screen.getByRole("checkbox", { name: "Rotate Right OLED 180°" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Invert Right vertical OLED" }));
   let p = useKeyboardStore.getState().project!;
   expect(p.buildTargets).toEqual([
     {

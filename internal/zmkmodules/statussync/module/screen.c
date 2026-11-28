@@ -72,6 +72,16 @@ static struct screen_state get_state(const zmk_event_t *eh) {
 /* Battery/USB events must not restart a name/message's scrolling animation. */
 static void set_text(lv_obj_t *label, const char *text) {
     if (strcmp(lv_label_get_text(label), text)) lv_label_set_text(label, text);
+    lv_obj_update_layout(label);
+    lv_point_t size;
+    lv_text_get_size(&size, text, lv_obj_get_style_text_font(label, LV_PART_MAIN),
+                    lv_obj_get_style_text_letter_space(label, LV_PART_MAIN),
+                    lv_obj_get_style_text_line_space(label, LV_PART_MAIN),
+                    LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    int width = lv_obj_get_content_width(label);
+    lv_label_long_mode_t mode = width > 0 && size.x > width ?
+        LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_CLIP;
+    if (lv_label_get_long_mode(label) != mode) lv_label_set_long_mode(label, mode);
 }
 static void render(struct screen_state state) {
     if (!layer_label || !output_label || !battery_label) return;
@@ -82,10 +92,10 @@ static void render(struct screen_state state) {
                          p->output == ZMS_OUTPUT_BLE ? LV_SYMBOL_OK : LV_SYMBOL_CLOSE;
     if (!state.remote.valid) {
         snprintf(layer, sizeof(layer), "%s", IS_ENABLED(CONFIG_ZMAPFLOW_STATUS_SYNC) ?
-                 "Waiting for dongle" : "Waiting for central");
-        snprintf(route, sizeof(route), LV_SYMBOL_WIFI "\n" LV_SYMBOL_CLOSE);
+                 "Waiting for dongle" : "");
+        snprintf(route, sizeof(route), LV_SYMBOL_WIFI LV_SYMBOL_CLOSE);
     } else if (!state.layer_known) {
-        snprintf(layer, sizeof(layer), "Connected");
+        layer[0] = '\0';
         snprintf(route, sizeof(route), LV_SYMBOL_WIFI "\n" LV_SYMBOL_OK);
     } else {
         snprintf(layer, sizeof(layer), "%s", state.name[0] ? state.name : "Layer");
@@ -93,11 +103,14 @@ static void render(struct screen_state state) {
         else snprintf(route, sizeof(route), LV_SYMBOL_WIFI "\n%u%s", p->profile+1, status);
     }
     bool show_number = state.layer_known && (CONFIG_ZMAPFLOW_OLED_LAYER_STYLE != 0 || !state.name[0]);
-    bool show_name = !state.layer_known || CONFIG_ZMAPFLOW_OLED_LAYER_STYLE != 1;
+    bool show_name = state.layer_known ? CONFIG_ZMAPFLOW_OLED_LAYER_STYLE != 1 :
+                     IS_ENABLED(CONFIG_ZMAPFLOW_STATUS_SYNC);
     if (show_name) lv_obj_remove_flag(layer_label, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(layer_label, LV_OBJ_FLAG_HIDDEN);
     if (show_number) lv_obj_remove_flag(layer_number, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(layer_number, LV_OBJ_FLAG_HIDDEN);
+    if (state.layer_known) lv_obj_remove_flag(layer_icon, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(layer_icon, LV_OBJ_FLAG_HIDDEN);
     char number[8];
     snprintf(number, sizeof(number), "%u", p->layer);
     set_text(layer_number, number);
@@ -182,9 +195,13 @@ lv_obj_t *zmk_display_status_screen(void) {
         lv_obj_set_pos(labels[i], 0, y[i]);
         lv_obj_set_width(labels[i], 32);
         lv_obj_set_style_text_align(labels[i], LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-        lv_label_set_long_mode(labels[i], LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+        lv_label_set_long_mode(labels[i], LV_LABEL_LONG_MODE_CLIP);
     }
     lv_obj_set_style_text_font(battery_label, lv_theme_get_font_small(root), LV_PART_MAIN);
+    /* Montserrat 12 "BASE" is 33px at the theme's normal spacing. Preserve
+     * the font size and tighten the small text by 1px to fit common names. */
+    lv_obj_set_style_text_letter_space(layer_label, -1, LV_PART_MAIN);
+    lv_obj_set_style_text_letter_space(battery_label, -1, LV_PART_MAIN);
 #endif
     zms_screen_init();
     return root;

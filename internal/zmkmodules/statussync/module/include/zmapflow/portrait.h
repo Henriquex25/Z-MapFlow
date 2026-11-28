@@ -3,12 +3,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Clockwise logical 32x128 -> physical 128x32. The SSD1306 scan-direction
- * overlay supplies the optional additional 180-degree rotation. */
+/* Logical 32x128 -> physical 128x32, with the reading direction confirmed by
+ * the author's mounted Sofle OLEDs. The optional scan-direction overlay adds
+ * another 180 degrees; it does not define the default portrait direction. */
 static inline void zms_portrait_pixel(uint8_t *frame, int x, int y, bool on,
                                       bool vtiled, bool msb_first, bool mono10) {
-    int px = y, py = 31 - x;
     if (x < 0 || x >= 32 || y < 0 || y >= 128) return;
+    int px = 127 - y, py = x;
     int index = vtiled ? px + (py / 8) * 128 : px / 8 + py * 16;
     int bit = vtiled ? py % 8 : px % 8;
     if (msb_first) bit = 7 - bit;

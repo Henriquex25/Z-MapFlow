@@ -1059,5 +1059,7 @@
   "Use the OLED orientation controls instead of manual portrait flags.": "Use os controles de orientação do OLED em vez de flags manuais para o modo vertical.",
   "Portrait OLED requires a supported current ZMK keyboard target.": "O OLED vertical exige uma metade compatível com o perfil ZMK atual.",
   "Choose one layer label style for a portrait OLED.": "Escolha um único estilo de identificação da camada para o OLED vertical.",
-  "This peripheral shows connection and battery.": "Este periférico exibe conexão e bateria."
+  "This peripheral shows connection and battery.": "Este periférico exibe conexão e bateria.",
+  "Invert {0} vertical OLED": "Inverter OLED vertical {0}",
+  "Vertical uses the standard theme fonts and icons. Names and messages scroll only when they do not fit. A normal peripheral cannot show the central's layer; a dongle setup needs status synchronization. The 180° option reverses either layout. Hardware testing is pending.": "O modo vertical usa fontes e ícones do tema padrão. Nomes e mensagens rolam apenas quando não cabem na tela. Um periférico comum não conhece a camada do central; com dongle, ative a sincronização de status. A opção de 180° inverte qualquer layout. O teste no hardware está pendente."
 }

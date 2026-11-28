@@ -15,6 +15,7 @@
 lv_obj_t *zmk_display_status_screen(void);
 void zms_screen_smoke_update(void);
 static struct zms_snapshot snapshot;
+bool zms_smoke_connected;
 struct zms_snapshot zms_get_snapshot(void) { return snapshot; }
 static int set_mono(void) {
     return display_set_pixel_format(DEVICE_DT_GET(DT_CHOSEN(zephyr_display)), PIXEL_FORMAT_MONO10);
@@ -54,6 +55,22 @@ int main(void) {
     CHECK(lv_obj_get_style_text_font(battery, 0) == &lv_font_montserrat_16);
 #endif
     CHECK(lv_obj_get_style_text_font(layer, 0) == &lv_font_montserrat_12);
+#if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT) && !IS_ENABLED(CONFIG_ZMAPFLOW_STATUS_SYNC)
+    for (int i=0; i<3; i++) {
+        zms_smoke_connected = i == 1;
+        zms_screen_smoke_update();
+        lv_timer_handler();
+        CHECK(strcmp(lv_label_get_text(output), i == 1 ? LV_SYMBOL_WIFI "\n" LV_SYMBOL_OK : LV_SYMBOL_WIFI LV_SYMBOL_CLOSE) == 0);
+        CHECK(strcmp(lv_label_get_text(layer), "") == 0);
+        CHECK(lv_obj_has_flag(layer,LV_OBJ_FLAG_HIDDEN));
+        CHECK(lv_obj_has_flag(lv_obj_get_child(screen,4),LV_OBJ_FLAG_HIDDEN));
+        CHECK(lv_obj_has_flag(lv_obj_get_child(screen,5),LV_OBJ_FLAG_HIDDEN));
+        CHECK(lv_label_get_long_mode(output) == LV_LABEL_LONG_MODE_CLIP);
+        CHECK(strcmp(lv_label_get_text(battery),"85%") == 0);
+    }
+    puts("SCREEN_OK: peripheral disconnected/connected/reconnected, icons and battery only");
+    for (;;) k_sleep(K_SECONDS(1));
+#endif
     CHECK(strcmp(lv_label_get_text(layer), "Waiting for dongle") == 0);
     CHECK(strcmp(lv_label_get_text(battery), "85%") == 0);
     snapshot.valid = true;
@@ -75,7 +92,7 @@ int main(void) {
         CHECK(lv_obj_get_x(label) >= 0 && lv_obj_get_y(label) >= 0);
         CHECK(lv_obj_get_x(label)+lv_obj_get_width(label) <= 32);
         CHECK(lv_obj_get_y(label)+lv_obj_get_height(label) <= 128);
-        CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+        CHECK(lv_label_get_long_mode(label) == (i == 0 ? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_CLIP));
     }
     CHECK(lv_obj_has_flag(layer,LV_OBJ_FLAG_HIDDEN) == (CONFIG_ZMAPFLOW_OLED_LAYER_STYLE==1));
     CHECK(lv_obj_has_flag(number,LV_OBJ_FLAG_HIDDEN) == (CONFIG_ZMAPFLOW_OLED_LAYER_STYLE==0));
@@ -90,6 +107,21 @@ int main(void) {
     CHECK(lv_obj_get_x(battery) + lv_obj_get_width(battery) <= 128);
     CHECK(lv_obj_get_x(output) + lv_obj_get_width(output) < lv_obj_get_x(battery));
     CHECK(lv_obj_get_y(layer) >= 16 && lv_obj_get_y(layer) + lv_obj_get_height(layer) <= 32);
+#endif
+    /* Short names remain static; measure the actual standard font, not strlen. */
+    zms_copy_name(snapshot.packet.name, "BASE");
+    zms_screen_smoke_update();
+    lv_timer_handler();
+    printf("BASE_WIDTH=%d\n", (int)lv_text_get_width("BASE",4,&lv_font_montserrat_12,lv_obj_get_style_text_letter_space(layer,0)));
+    CHECK(lv_label_get_long_mode(layer) == LV_LABEL_LONG_MODE_CLIP);
+#if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
+    CHECK(lv_text_get_width("BASE",4,&lv_font_montserrat_12,lv_obj_get_style_text_letter_space(layer,0)) <= lv_obj_get_content_width(layer));
+    CHECK(lv_anim_count_running() == 0);
+#endif
+    zms_copy_name(snapshot.packet.name, "LONG_LAYER_NAME");
+    zms_screen_smoke_update();
+#if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
+    CHECK(lv_label_get_long_mode(layer) == LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
 #endif
     snapshot.packet.output = ZMS_OUTPUT_BLE;
     snapshot.packet.flags = ZMS_PROFILE_BONDED | ZMS_PROFILE_CONNECTED;

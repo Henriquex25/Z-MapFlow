@@ -17,7 +17,7 @@ func (d *Device) GetName() string       { return "Sofle v2" }
 func (d *Device) Descriptor() models.Plugin {
 	p := models.Plugin{
 		ContractVersion: 1, ID: d.GetIdentifier(), Version: "1.0.0", Name: d.GetName(), KeymapName: "sofle", KeyCount: 60,
-		Width: 16, Height: 6.45, ZMKRevision: "v0.3.0", BuildImage: "zmkfirmware/zmk-build-arm:3.5",
+		Width: 16, Height: 6.95, ZMKRevision: "v0.3.0", BuildImage: "zmkfirmware/zmk-build-arm:3.5",
 		Config:       "CONFIG_EC11=y\nCONFIG_EC11_TRIGGER_GLOBAL_THREAD=y\n",
 		Overlay:      "&left_encoder { status = \"okay\"; };\n&right_encoder { status = \"okay\"; };\n",
 		Capabilities: []string{"layers", "macros", "combos", "hold-tap", "tap-dance", "encoders", "bluetooth", "display", "pointing"},
@@ -55,8 +55,9 @@ func (d *Device) Descriptor() models.Plugin {
 	// Thumb switch centres from the official Sofle_v2 PCB (SW30..SW26).
 	// Reference: josefadamcik/SofleKeyboard, Sofle_v2/PCB/SofleKeyboard.kicad_pcb.
 	// The PCB describes the right half; mirror around the canvas centre for left.
-	// Add 0.3u below the physical coordinates to clear the existing simplified
-	// main-row stagger. Convert KiCad angles to CSS rotation about the key centre.
+	// Add 0.8u below the physical coordinates to clear the simplified main rows
+	// and encoder controls, including wrapped action labels. Convert KiCad angles
+	// to CSS rotation about the key centre; binding order is unchanged.
 	thumbs := []struct{ x, y, height, rotation float64 }{
 		{177.5, 123.7, 1, 0},
 		{158.5, 121.2, 1, 0},
@@ -66,7 +67,7 @@ func (d *Device) Descriptor() models.Plugin {
 	}
 	for col, thumb := range thumbs {
 		rightCentre := 10.5 + (thumb.x-120.5)/19
-		centreY := .8 + (thumb.y-45.01)/19
+		centreY := 1.3 + (thumb.y-45.01)/19
 		leftIndex, rightIndex := 50+col, 59-col
 		add(leftIndex, 16-rightCentre-.5, centreY-thumb.height/2, "")
 		p.Positions[len(p.Positions)-1].Height = thumb.height

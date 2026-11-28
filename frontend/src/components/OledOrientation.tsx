@@ -112,7 +112,9 @@ export function OledOrientation({ variant }: { variant: Plugin["variants"][numbe
                     )
                   }
                 />
-                {tr("Rotate {0} OLED 180°", tr(target.name))}
+                {portrait
+                  ? tr("Invert {0} vertical OLED", tr(target.name))
+                  : tr("Rotate {0} OLED 180°", tr(target.name))}
               </label>
             </div>
           );
@@ -122,7 +124,7 @@ export function OledOrientation({ variant }: { variant: Plugin["variants"][numbe
         {tr("Rebuild and flash the changed half. No pairing reset needed.")}{" "}
         <HelpTip
           text={tr(
-            "Vertical uses the standard theme fonts and icons. Long names and messages scroll continuously. A normal peripheral cannot show the central's layer; a dongle setup needs status synchronization. The 180° option reverses either layout. Hardware testing is pending.",
+            "Vertical uses the standard theme fonts and icons. Names and messages scroll only when they do not fit. A normal peripheral cannot show the central's layer; a dongle setup needs status synchronization. The 180° option reverses either layout. Hardware testing is pending.",
           )}
         />
       </div>
