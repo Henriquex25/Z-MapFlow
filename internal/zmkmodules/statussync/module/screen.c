@@ -85,10 +85,10 @@ static void set_text(lv_obj_t *label, const char *text) {
     if (lv_label_get_long_mode(label) != mode) lv_label_set_long_mode(label, mode);
 }
 #if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
-static void layout_portrait(void) {
-    /* Battery and percentage always lead. Keep two connection/profile rows,
-     * even on USB, so the layer does not jump when the output changes. The
-     * narrow 16px font fits four ASCII characters across the full 32px width. */
+static void layout_portrait(bool two_connection_rows) {
+    /* Size gaps for the fuller BLE screen, but do not reserve its profile row
+     * on USB. Battery/output positions and X/check positions stay stable.
+     * The shorter font retains four ASCII characters across the 32px width. */
     int line = lv_font_get_line_height(lv_obj_get_style_text_font(output_label, LV_PART_MAIN));
     bool layer_source = IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL) || IS_ENABLED(CONFIG_ZMAPFLOW_STATUS_SYNC);
     bool extra_row = layer_source && CONFIG_ZMAPFLOW_OLED_LAYER_STYLE == 2;
@@ -97,7 +97,9 @@ static void layout_portrait(void) {
     int gap = MIN(5, MAX(0, (128 - 2 * top - rows * line) / (rows - 1)));
     int step = line + gap;
     lv_obj_t *labels[] = {output_label, battery_icon, battery_label, layer_icon, layer_label, layer_number};
-    const int slots[] = {2, 0, 1, 4, 5, extra_row ? 6 : 5};
+    int keyboard_row = two_connection_rows ? 4 : 3;
+    const int slots[] = {2, 0, 1, keyboard_row, keyboard_row + 1,
+                         keyboard_row + (extra_row ? 2 : 1)};
     for (int i = 0; i < ARRAY_SIZE(labels); i++) {
         int y = top + slots[i] * step;
         if (lv_obj_get_y(labels[i]) != y) lv_obj_set_y(labels[i], y);
@@ -134,7 +136,7 @@ static void render(struct screen_state state) {
     else lv_obj_add_flag(layer_number, LV_OBJ_FLAG_HIDDEN);
     if (state.layer_known) lv_obj_remove_flag(layer_icon, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(layer_icon, LV_OBJ_FLAG_HIDDEN);
-    layout_portrait();
+    layout_portrait(strchr(route, '\n') != NULL);
     char number[8];
     snprintf(number, sizeof(number), "%u", p->layer);
     set_text(layer_number, number);

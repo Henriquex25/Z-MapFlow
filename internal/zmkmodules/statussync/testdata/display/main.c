@@ -63,7 +63,8 @@ int main(void) {
 #if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
     CHECK(lv_obj_get_style_text_font(output, 0) == &zms_portrait_font);
     CHECK(lv_obj_get_style_text_font(battery, 0) == &zms_portrait_font);
-    CHECK(zms_portrait_font.fallback == &lv_font_montserrat_16);
+    CHECK(zms_portrait_font.fallback == &lv_font_montserrat_14);
+    CHECK(zms_portrait_font.line_height == 16);
     CHECK(lv_display_get_horizontal_resolution(display) == 32);
     CHECK(lv_display_get_vertical_resolution(display) == 128);
     CHECK(lv_obj_get_child_count(screen) == 6);
@@ -88,7 +89,7 @@ int main(void) {
     for(int i=0; i<ARRAY_SIZE(symbols); i++) {
         lv_font_glyph_dsc_t glyph;
         CHECK(lv_font_get_glyph_dsc(layer_font, &glyph, symbols[i], 0));
-        CHECK(!glyph.is_placeholder && glyph.resolved_font == &lv_font_montserrat_16);
+        CHECK(!glyph.is_placeholder && glyph.resolved_font == &lv_font_montserrat_14);
         CHECK(glyph.box_w <= 32);
         int y = layer_font->line_height - layer_font->base_line - glyph.box_h - glyph.ofs_y;
         CHECK(y >= 0 && y + glyph.box_h <= layer_font->line_height);
@@ -147,6 +148,11 @@ int main(void) {
     CHECK(lv_obj_has_flag(layer,LV_OBJ_FLAG_HIDDEN) == (CONFIG_ZMAPFLOW_OLED_LAYER_STYLE==1));
     CHECK(lv_obj_has_flag(number,LV_OBJ_FLAG_HIDDEN) == (CONFIG_ZMAPFLOW_OLED_LAYER_STYLE==0));
     CHECK(strcmp(lv_label_get_text(number),"3")==0);
+    /* USB has one route row: keyboard follows it with the ordinary gap,
+     * rather than reserving an invisible Bluetooth profile/status row. */
+    int usb_keyboard_y = lv_obj_get_y(lv_obj_get_child(screen,4));
+    int usb_gap = lv_obj_get_style_text_line_space(output,0);
+    CHECK(usb_keyboard_y == lv_obj_get_y(output)+lv_obj_get_height(output)+usb_gap);
     /* Dump real LVGL-rendered pixels for a reviewable portrait preview. */
     dump_frame("FRAME");
 #else
@@ -164,6 +170,8 @@ int main(void) {
 #if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
     CHECK(lv_text_get_width("BASE",4,layer_font,lv_obj_get_style_text_letter_space(layer,0)) == 32);
     CHECK(lv_anim_count_running() == 0);
+    lv_refr_now(display);
+    dump_frame("USB_FRAME");
 #endif
     zms_copy_name(snapshot.packet.name, "LONG_LAYER_NAME");
     zms_screen_smoke_update();
@@ -182,10 +190,11 @@ int main(void) {
     CHECK(strcmp(lv_label_get_text(battery), "100%") == 0);
     CHECK(lv_label_get_long_mode(battery) == LV_LABEL_LONG_MODE_CLIP);
     int gap = lv_obj_get_style_text_line_space(output, 0);
-    CHECK(gap >= (CONFIG_ZMAPFLOW_OLED_LAYER_STYLE == 2 ? 1 : 4));
-    printf("PORTRAIT_FONT=16 GAP=%d\n", gap);
+    CHECK(gap >= (CONFIG_ZMAPFLOW_OLED_LAYER_STYLE == 2 ? 2 : 5));
+    printf("PORTRAIT_FONT=14 GAP=%d\n", gap);
     lv_obj_t *icon = lv_obj_get_child(screen,3);
     lv_obj_t *keyboard = lv_obj_get_child(screen,4);
+    CHECK(lv_obj_get_y(keyboard) == usb_keyboard_y+zms_portrait_font.line_height+gap);
     CHECK(lv_obj_get_y(battery) >= lv_obj_get_y(icon)+lv_obj_get_height(icon)+gap);
     CHECK(lv_obj_get_y(output) >= lv_obj_get_y(battery)+lv_obj_get_height(battery)+gap);
     CHECK(lv_obj_get_y(keyboard) >= lv_obj_get_y(output)+lv_obj_get_height(output)+gap);
@@ -201,6 +210,16 @@ int main(void) {
     lv_refr_now(display);
     dump_frame("UNIFORM_FRAME");
     CHECK(lv_anim_count_running() == 0);
+    /* Repeated USB/BLE changes leave no stale empty row or scrolling text. */
+    for (int i=0; i<4; i++) {
+        snapshot.packet.output = i % 2 ? ZMS_OUTPUT_BLE : ZMS_OUTPUT_USB;
+        zms_screen_smoke_update();
+        lv_timer_handler();
+        CHECK(lv_obj_get_y(keyboard) == usb_keyboard_y+(i%2 ? zms_portrait_font.line_height+gap : 0));
+        CHECK(lv_obj_get_y(output) == initial_output_y);
+        CHECK(lv_obj_get_y(battery) == initial_battery_y);
+        CHECK(lv_anim_count_running() == 0);
+    }
     snapshot.packet.layer = 3;
     zms_copy_name(snapshot.packet.name, "LONG_LAYER_NAME");
 #else

@@ -1,5 +1,5 @@
 import unittest
-from generate_oled_font import compact_bitmap, generate
+from generate_oled_font import compact_bitmap, shorten_bitmap, generate
 
 
 class PortraitFontTest(unittest.TestCase):
@@ -17,6 +17,19 @@ class PortraitFontTest(unittest.TestCase):
             compact_bitmap(b'\0', 16, 16)
         with self.assertRaises(ValueError):
             generate('a different upstream font')
+
+    def test_shorter_line_retains_every_doubled_horizontal_stroke(self):
+        for top in range(16):
+            packed, height, new_top = shorten_bitmap(b'\xff\xff', 8, 2, top)
+            self.assertGreaterEqual(height, 1)
+            self.assertEqual(packed, b'\xff' * height)
+            self.assertGreaterEqual(new_top, 1)
+            self.assertLessEqual(new_top + height, 16)
+        self.assertEqual(shorten_bitmap(b'', 0, 0, 17), (b'', 0, 0))
+        with self.assertRaises(ValueError):
+            shorten_bitmap(b'\xff', 8, 2, 0)
+        with self.assertRaises(ValueError):
+            shorten_bitmap(b'\xff\xff', 8, 2, 16)
 
 
 if __name__ == '__main__':

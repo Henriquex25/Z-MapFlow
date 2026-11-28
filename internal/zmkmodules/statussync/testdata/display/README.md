@@ -21,9 +21,9 @@ Run the original horizontal test again without the portrait flags to check the r
 
 The regression cases measure BASE with the configured portrait font, require no active animation for that fitting name, and then require circular scrolling for a longer name. A portrait build with `-DCONFIG_ZMAPFLOW_STATUS_SYNC=n` checks disconnect/connect/disconnect using only connection icons and battery, with layer text/icons hidden. Portrait pixel tests reflect the reading direction corrected after the author's hardware feedback.
 
-## Battery-first 16px portrait layout
+## Battery-first 14px portrait layout
 
-Portrait now uses the generated 8px-advance/16px-design font in `module/portrait_font.c`, with Montserrat 16 fallback for ZMK symbols. Tests require every label to use this font, every printable ASCII glyph to advance 8px and all glyph bounds (including battery/USB/check/X) to fit its 17px line. BASE and 100% must remain static within 32px. Battery/percentage precede connection; disconnect/connect/relay expiry must not shift those rows. The configured name-and-number layout reserves seven rows consistently (1px gaps); the six-row layout has 4px gaps.
+Portrait now uses the generated 8px-advance/14px-design font in `module/portrait_font.c`, with Montserrat 14 fallback for ZMK symbols. Tests require every label to use this font, every printable ASCII glyph to advance 8px and all glyph bounds (including battery/USB/check/X) to fit its 16px line. BASE and 100% must remain static within 32px. Battery/percentage precede connection; disconnect/connect/relay expiry must not shift those rows. The configured name-and-number layout fits seven BLE rows with 2px gaps; the six-row BLE layout has 5px gaps. USB omits the unused profile/status row, moving the keyboard/layer up by one line plus gap while keeping battery/output anchored. Repeated USB/BLE transitions check that no blank row returns; `USB_FRAME` and `UNIFORM_FRAME` capture each mode.
 
 Regenerate deterministically from the pinned upstream LVGL source:
 
@@ -32,4 +32,4 @@ python3 scripts/generate_oled_font.py /path/to/lvgl/src/font/lv_font_unscii_16.c
 python3 scripts/generate_oled_font.py --check /path/to/lvgl/src/font/lv_font_unscii_16.c internal/zmkmodules/statussync/module/portrait_font.c
 ```
 
-The generator checks the upstream SHA-256, retains one column from each doubled pair, preserves row positions/baseline and packs 1bpp glyphs. `scripts/test_oled_font.py` covers non-byte-aligned row conversion and malformed inputs. The module carries the original LVGL MIT notice in LICENSE-LVGL.txt. Firmware source/export includes both font and notice.
+The generator checks the upstream SHA-256, retains one column from each doubled pair, resamples whole-line coordinates from 17 to 15 rows plus 1px top padding and packs 1bpp glyphs. This keeps punctuation/descenders aligned and retains at least one row of every doubled horizontal stroke. `scripts/test_oled_font.py` covers non-byte-aligned row conversion and malformed inputs. The module carries the original LVGL MIT notice in LICENSE-LVGL.txt. Firmware source/export includes both font and notice.
