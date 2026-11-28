@@ -16,6 +16,7 @@ lv_obj_t *zmk_display_status_screen(void);
 void zms_screen_smoke_update(void);
 static struct zms_snapshot snapshot;
 bool zms_smoke_connected;
+int zms_smoke_battery = 85;
 struct zms_snapshot zms_get_snapshot(void) { return snapshot; }
 static int set_mono(void) {
     return display_set_pixel_format(DEVICE_DT_GET(DT_CHOSEN(zephyr_display)), PIXEL_FORMAT_MONO10);
@@ -24,6 +25,9 @@ SYS_INIT(set_mono, APPLICATION, 0);
 
 int main(void) {
     printf("POOL=%d DISPLAY_READY=%d\n", CONFIG_LV_Z_MEM_POOL_SIZE, lv_display_get_default() != NULL);
+#if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
+    printf("PORTRAIT_STYLE=%d\n", CONFIG_ZMAPFLOW_OLED_LAYER_STYLE);
+#endif
     lv_display_t *display = lv_display_get_default();
     lv_theme_t *theme = lv_theme_mono_init(display, false, CONFIG_LV_FONT_DEFAULT,
                                           &lv_font_montserrat_12, CONFIG_LV_FONT_DEFAULT);
@@ -45,13 +49,14 @@ int main(void) {
     lv_obj_t *battery = lv_obj_get_child(screen, 2);
     CHECK(lv_color_eq(lv_obj_get_style_bg_color(screen, 0), background));
     CHECK(lv_color_eq(lv_obj_get_style_text_color(screen, 0), foreground));
-    CHECK(lv_obj_get_style_text_font(output, 0) == &lv_font_montserrat_16);
 #if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
+    CHECK(lv_obj_get_style_text_font(output, 0) == &lv_font_montserrat_12);
     CHECK(lv_obj_get_style_text_font(battery, 0) == &lv_font_montserrat_12);
     CHECK(lv_display_get_horizontal_resolution(display) == 32);
     CHECK(lv_display_get_vertical_resolution(display) == 128);
     CHECK(lv_obj_get_child_count(screen) == 6);
 #else
+    CHECK(lv_obj_get_style_text_font(output, 0) == &lv_font_montserrat_16);
     CHECK(lv_obj_get_style_text_font(battery, 0) == &lv_font_montserrat_16);
 #endif
     CHECK(lv_obj_get_style_text_font(layer, 0) == &lv_font_montserrat_12);
@@ -92,6 +97,7 @@ int main(void) {
         CHECK(lv_obj_get_x(label) >= 0 && lv_obj_get_y(label) >= 0);
         CHECK(lv_obj_get_x(label)+lv_obj_get_width(label) <= 32);
         CHECK(lv_obj_get_y(label)+lv_obj_get_height(label) <= 128);
+        CHECK(lv_obj_get_style_text_font(label, 0) == &lv_font_montserrat_12);
         CHECK(lv_label_get_long_mode(label) == (i == 0 ? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_CLIP));
     }
     CHECK(lv_obj_has_flag(layer,LV_OBJ_FLAG_HIDDEN) == (CONFIG_ZMAPFLOW_OLED_LAYER_STYLE==1));
@@ -125,23 +131,51 @@ int main(void) {
 #endif
     snapshot.packet.output = ZMS_OUTPUT_BLE;
     snapshot.packet.flags = ZMS_PROFILE_BONDED | ZMS_PROFILE_CONNECTED;
+    zms_smoke_battery = 100;
     zms_screen_smoke_update();
 #if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
-    CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI "\n2" LV_SYMBOL_OK) == 0);
+    lv_timer_handler();
+    CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI "\n2 " LV_SYMBOL_OK) == 0);
+    CHECK(strcmp(lv_label_get_text(battery), "100%") == 0);
+    CHECK(lv_label_get_long_mode(battery) == LV_LABEL_LONG_MODE_CLIP);
+    int gap = lv_obj_get_style_text_line_space(output, 0);
+    CHECK(gap >= 3);
+    printf("PORTRAIT_FONT=12 GAP=%d\n", gap);
+    lv_obj_t *icon = lv_obj_get_child(screen,3);
+    lv_obj_t *keyboard = lv_obj_get_child(screen,4);
+    CHECK(lv_obj_get_y(icon) >= lv_obj_get_y(output)+lv_obj_get_height(output)+gap);
+    CHECK(lv_obj_get_y(battery) >= lv_obj_get_y(icon)+lv_obj_get_height(icon)+gap);
+    CHECK(lv_obj_get_y(keyboard) >= lv_obj_get_y(battery)+lv_obj_get_height(battery)+gap);
+    lv_obj_t *footer = CONFIG_ZMAPFLOW_OLED_LAYER_STYLE == 1 ? number : layer;
+    CHECK(lv_obj_get_y(footer) >= lv_obj_get_y(keyboard)+lv_obj_get_height(keyboard)+gap);
+    if (CONFIG_ZMAPFLOW_OLED_LAYER_STYLE == 2)
+        CHECK(lv_obj_get_y(number) >= lv_obj_get_y(layer)+lv_obj_get_height(layer)+gap);
+    /* Capture an idle, fitting BASE + full battery + active BLE profile using
+     * the real rasterizer, not a diagram with independently chosen fonts. */
+    zms_copy_name(snapshot.packet.name, "BASE");
+    snapshot.packet.layer = 0;
+    zms_screen_smoke_update();
+    lv_refr_now(display);
+    printf("UNIFORM_FRAME=");
+    for(int i=0;i<512;i++) printf("%02x",zms_portrait_frame()[i]);
+    puts("");
+    CHECK(lv_anim_count_running() == 0);
+    snapshot.packet.layer = 3;
+    zms_copy_name(snapshot.packet.name, "LONG_LAYER_NAME");
 #else
     CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI " 2 " LV_SYMBOL_OK) == 0);
 #endif
     snapshot.packet.output = ZMS_OUTPUT_NONE;
     zms_screen_smoke_update();
 #if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
-    CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI "\n2" LV_SYMBOL_CLOSE) == 0);
+    CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI "\n2 " LV_SYMBOL_CLOSE) == 0);
 #else
     CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI " 2 " LV_SYMBOL_CLOSE) == 0);
 #endif
     snapshot.packet.flags = 0;
     zms_screen_smoke_update();
 #if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
-    CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI "\n2" LV_SYMBOL_SETTINGS) == 0);
+    CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI "\n2 " LV_SYMBOL_SETTINGS) == 0);
 #else
     CHECK(strcmp(lv_label_get_text(output), LV_SYMBOL_WIFI " 2 " LV_SYMBOL_SETTINGS) == 0);
 #endif

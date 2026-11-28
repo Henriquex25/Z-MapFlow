@@ -83,6 +83,27 @@ static void set_text(lv_obj_t *label, const char *text) {
         LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_CLIP;
     if (lv_label_get_long_mode(label) != mode) lv_label_set_long_mode(label, mode);
 }
+#if IS_ENABLED(CONFIG_ZMAPFLOW_OLED_PORTRAIT)
+static void layout_portrait(bool show_name, bool show_number) {
+    /* Keep two rows for the connection/profile, even on USB, so the battery
+     * does not jump when the output changes. All fields use the small theme
+     * font: the largest stock theme size that fits BASE and 100% in 32px. */
+    int line = lv_font_get_line_height(lv_obj_get_style_text_font(output_label, LV_PART_MAIN));
+    bool extra_row = show_name && show_number;
+    int rows = extra_row ? 7 : 6;
+    int gap = MIN(5, MAX(0, (128 - 4 - rows * line) / (rows - 1)));
+    int top = extra_row ? 2 : 4;
+    int step = line + gap;
+    lv_obj_t *labels[] = {output_label, battery_icon, battery_label, layer_icon, layer_label, layer_number};
+    const int slots[] = {0, 2, 3, 4, 5, extra_row ? 6 : 5};
+    for (int i = 0; i < ARRAY_SIZE(labels); i++) {
+        int y = top + slots[i] * step;
+        if (lv_obj_get_y(labels[i]) != y) lv_obj_set_y(labels[i], y);
+    }
+    if (lv_obj_get_style_text_line_space(output_label, LV_PART_MAIN) != gap)
+        lv_obj_set_style_text_line_space(output_label, gap, LV_PART_MAIN);
+}
+#endif
 static void render(struct screen_state state) {
     if (!layer_label || !output_label || !battery_label) return;
     char layer[80], battery[16], route[24];
@@ -100,7 +121,7 @@ static void render(struct screen_state state) {
     } else {
         snprintf(layer, sizeof(layer), "%s", state.name[0] ? state.name : "Layer");
         if (p->output == ZMS_OUTPUT_USB) snprintf(route, sizeof(route), LV_SYMBOL_USB);
-        else snprintf(route, sizeof(route), LV_SYMBOL_WIFI "\n%u%s", p->profile+1, status);
+        else snprintf(route, sizeof(route), LV_SYMBOL_WIFI "\n%u %s", p->profile+1, status);
     }
     bool show_number = state.layer_known && (CONFIG_ZMAPFLOW_OLED_LAYER_STYLE != 0 || !state.name[0]);
     bool show_name = state.layer_known ? CONFIG_ZMAPFLOW_OLED_LAYER_STYLE != 1 :
@@ -111,6 +132,7 @@ static void render(struct screen_state state) {
     else lv_obj_add_flag(layer_number, LV_OBJ_FLAG_HIDDEN);
     if (state.layer_known) lv_obj_remove_flag(layer_icon, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(layer_icon, LV_OBJ_FLAG_HIDDEN);
+    layout_portrait(show_name, show_number);
     char number[8];
     snprintf(number, sizeof(number), "%u", p->layer);
     set_text(layer_number, number);
@@ -189,15 +211,14 @@ lv_obj_t *zmk_display_status_screen(void) {
     if (!battery_icon || !layer_icon || !layer_number) { lv_obj_delete(root); return NULL; }
     set_text(layer_icon, LV_SYMBOL_KEYBOARD);
     lv_obj_t *labels[] = {output_label, battery_icon, battery_label, layer_icon, layer_label, layer_number};
-    const int y[] = {0, 38, 57, 72, 91, 106};
     for (int i = 0; i < ARRAY_SIZE(labels); i++) {
         lv_obj_set_align(labels[i], LV_ALIGN_TOP_LEFT);
-        lv_obj_set_pos(labels[i], 0, y[i]);
+        lv_obj_set_pos(labels[i], 0, 0);
         lv_obj_set_width(labels[i], 32);
+        lv_obj_set_style_text_font(labels[i], lv_theme_get_font_small(root), LV_PART_MAIN);
         lv_obj_set_style_text_align(labels[i], LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
         lv_label_set_long_mode(labels[i], LV_LABEL_LONG_MODE_CLIP);
     }
-    lv_obj_set_style_text_font(battery_label, lv_theme_get_font_small(root), LV_PART_MAIN);
     /* Montserrat 12 "BASE" is 33px at the theme's normal spacing. Preserve
      * the font size and tighten the small text by 1px to fit common names. */
     lv_obj_set_style_text_letter_space(layer_label, -1, LV_PART_MAIN);
