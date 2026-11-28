@@ -2075,12 +2075,130 @@ select:disabled {
 .update-notes {
   margin-top: 18px;
 }
-.update-notes pre {
-  white-space: pre-wrap;
-  max-height: 240px;
+.modal-card.update-modal {
+  width: 620px;
+}
+.release-markdown {
+  margin-top: 12px;
+  max-height: min(42vh, 320px);
   overflow: auto;
-  font: inherit;
-  margin-top: 10px;
+  overscroll-behavior: contain;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--field-background);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.release-markdown > :first-child {
+  margin-top: 0;
+}
+.release-markdown > :last-child {
+  margin-bottom: 0;
+}
+.release-markdown :is(h3, h4, h5, h6) {
+  margin: 1em 0 0.4em;
+  font-weight: 600;
+  color: var(--text);
+}
+.release-markdown h3 {
+  font-size: 16px;
+}
+.release-markdown h4 {
+  font-size: 14px;
+}
+.release-markdown :is(p, ul, ol, blockquote, pre, .release-table-scroll) {
+  margin: 0.7em 0;
+}
+.release-markdown :is(ul, ol) {
+  padding-inline-start: 1.5em;
+}
+.release-markdown ul {
+  list-style: disc;
+}
+.release-markdown ol {
+  list-style: decimal;
+}
+.release-markdown li + li {
+  margin-top: 0.25em;
+}
+.release-markdown strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.release-markdown em {
+  font-style: italic;
+}
+.release-markdown a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.release-markdown a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.release-markdown blockquote {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--accent);
+}
+.release-markdown code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.92em;
+}
+.release-markdown :not(pre) > code {
+  background: var(--surface-hover);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.release-markdown pre {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: auto;
+  white-space: pre;
+  background: var(--canvas);
+}
+.release-table-scroll {
+  overflow-x: auto;
+}
+.release-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.release-markdown :is(th, td) {
+  padding: 6px 9px;
+  border: 1px solid var(--border-strong);
+  text-align: start;
+}
+.release-markdown th {
+  background: var(--surface-raised);
+  color: var(--text);
+  font-weight: 600;
+}
+.release-markdown .contains-task-list {
+  list-style: none;
+}
+.release-markdown input[type="checkbox"] {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin: 0 0.45em 0 0;
+  vertical-align: -2px;
+  opacity: 1;
+  cursor: default;
+}
+.release-markdown img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.release-markdown hr {
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid var(--border);
 }
 .update-progress {
   margin-top: 18px;

@@ -1,10 +1,12 @@
 import { localizeMessage, tr, useLocale } from "../i18n";
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api } from "../services/api";
 import { isDirty, useKeyboardStore } from "../store/useKeyboardStore";
 import { projectBindingError } from "../utils/bindingValidation";
 import type { updates } from "../../wailsjs/go/models";
+
+const ReleaseNotes = lazy(() => import("./ReleaseNotes"));
 
 const stages: Record<string, string> = {
   checking: "Checking the version…",
@@ -24,6 +26,8 @@ export function UpdateDialog() {
     return () => observer.disconnect();
   }, []);
   const [update, setUpdate] = useState<updates.Info | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  useEffect(() => setNotesOpen(false), [update?.latestVersion]);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -114,7 +118,7 @@ export function UpdateDialog() {
       {update && (
         <div className="modal-backdrop update-backdrop">
           <section
-            className="modal-card small"
+            className="modal-card update-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="update-title"
@@ -128,9 +132,17 @@ export function UpdateDialog() {
               {tr(". Update to get the latest features and fixes.")}{" "}
             </p>
             {update.notes && (
-              <details className="update-notes">
+              <details
+                className="update-notes"
+                open={notesOpen}
+                onToggle={(event) => setNotesOpen(event.currentTarget.open)}
+              >
                 <summary>{tr("What’s new in this release")}</summary>
-                <pre>{update.notes}</pre>
+                {notesOpen && (
+                  <Suspense fallback={<p className="hint">{tr("Loading release notes…")}</p>}>
+                    <ReleaseNotes notes={update.notes} releasePage={update.releaseUrl} />
+                  </Suspense>
+                )}
               </details>
             )}
             {!update.supported && (

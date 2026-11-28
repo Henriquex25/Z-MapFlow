@@ -65,3 +65,7 @@ python scripts/package_windows.py
 The packager rejects an executable whose reported version differs from the central file. No version argument or version linker override is needed.
 
 Before announcing a release, check installation, version display, import, firmware building and updating from an earlier version in a temporary user profile. CI does not validate physical keyboard behavior. The CI Windows job runs native updater tests plus an installation/uninstallation smoke test and uploads a temporary test package. Physical keyboard behavior and the desktop GUI still need validation on Windows. Windows builds are currently unsigned; macOS packaging and code signing remain future work. The release workflow waits for both package jobs and verifies both manifests before creating a draft; one platform failing cannot produce a new partial-platform release.
+
+## Release notes in the app
+
+The update dialog renders the GitHub release body as Markdown with GitHub-style tables, task lists, strikethrough, autolinks and footnotes. Use Markdown headings/lists/links/code blocks when editing a draft. Raw HTML and generated HTML comments are ignored; use Markdown syntax for content you want displayed in the app. Web links open in the system browser. Notes retain the author's language. The renderer loads only when the user expands the notes.

@@ -39,7 +39,8 @@ def smoke(installer: Path, binary: Path):
             version = subprocess.check_output([str(installed), "--version"], text=True, timeout=15).strip()
             if version != current_version():
                 raise RuntimeError("Installed version does not match VERSION")
-            if not (destination / "LICENSE").is_file() or not (destination / "licenses/Fira-OFL.txt").is_file():
+            notices = ("Fira-OFL.txt", "serial-BSD.txt", "Markdown-NOTICES.txt")
+            if not (destination / "LICENSE").is_file() or any(not (destination / "licenses" / name).is_file() for name in notices):
                 raise RuntimeError("Required notices were not installed")
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, uninstall_key) as key:
                 if winreg.QueryValueEx(key, "DisplayVersion")[0] != version:
@@ -47,6 +48,8 @@ def smoke(installer: Path, binary: Path):
             subprocess.run(f'"{destination / "uninstall.exe"}" /S _?={destination}', check=True, timeout=60)
             if installed.exists() or marker.read_text(encoding="utf-8") != "preserve configuration":
                 raise RuntimeError("Uninstall failed or removed application preferences")
+            if any((destination / "licenses" / name).exists() for name in notices):
+                raise RuntimeError("Uninstall left application-owned notices behind")
             print("Windows install/version/uninstall smoke test passed; configuration preserved.")
     finally:
         marker.unlink(missing_ok=True)
