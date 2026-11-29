@@ -104,6 +104,16 @@ Para alterações comuns no keymap, escolha **Firmware do teclado**, mantendo os
 
 As duas metades periféricas não digitam diretamente no computador sem o dongle. Para voltar à configuração comum, selecione o perfil nice!nano/SuperMini original, siga a limpeza obrigatória do dongle e das duas metades e grave os firmwares normais esquerdo/direito. Após limpar o dongle retirado, desconecte-o; ele não recebe firmware normal de metade. O perfil comum atual gera resets para nice!nano e XIAO, incluindo o dongle XIAO retirado. O legado ZMK 0.3 gera apenas o reset nice!nano; para voltar de um dongle XIAO, passe primeiro pelo perfil comum atual antes de selecionar o legado. O perfil original continua sendo o padrão; o uso do dongle é explícito. Se o preset Studio USB estava ativado, ele volta ao central esquerdo. Refaça os pareamentos Bluetooth com o computador se necessário.
 
+## Reconexão depois do sleep
+
+O sleep profundo desliga o rádio Bluetooth da metade; depois de acordá-la com uma tecla, aguarde alguns segundos para reconectar. O dongle alimentado por USB não deve exigir reinício manual. **Waiting for dongle** indica que o display não recebeu um estado recente do central; confira se as teclas também pararam de funcionar antes de concluir que houve perda da conexão.
+
+Os perfis de dongle incluem recuperação da busca Bluetooth para a revisão ZMK fixada no projeto. Se iniciar a busca falhar, há nova tentativa após 500 ms. Se parar a busca falhar, a vaga reservada para a metade é liberada, permitindo que ela tente novamente. Isso não limpa pareamentos, reinicia o receptor, altera o tempo de sleep nem muda os intervalos de rádio. A correção é compilada apenas no dongle, independentemente da sincronização opcional do OLED. Os fontes da dependência permanecem intactos; uma revisão incompatível interrompe a compilação para revisão.
+
+Para testar em um setup existente, reabra o app atualizado, recompile e grave **somente o dongle**. Preserve o firmware correspondente das metades e os pareamentos. Deixe ambas entrarem em sleep, acorde cada uma e teste a digitação; repita com saída USB/Bluetooth e um perfil sem computador conectado, se aplicável. A validação física dessa recuperação está pendente. Se a falha persistir, habilite [logs USB](./diagnostics) no dongle e capture a falha antes de reiniciá-lo. Repetir a limpeza de pareamento não resolve toda falha de conexão.
+
+Consulte os [estados de energia do ZMK](https://zmk.dev/docs/features/low-power-states) para distinguir idle de sleep profundo.
+
 ## Referências técnicas
 
 Os arquivos ficam em `internal/devices/soflev2/dongle/`. O receptor utiliza varredura simulada e o mesmo transform/layout físico Sofle da revisão ZMK fixada, com dois sensores locais desativados que preservam os índices dos sensores periféricos. Cada metade ativa apenas seu encoder definido pelo upstream. Papéis, reset e flags por alvo pertencem ao plugin, sem condições específicas do Sofle no core.

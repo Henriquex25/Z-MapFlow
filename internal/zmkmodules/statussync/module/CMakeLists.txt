@@ -1,4 +1,8 @@
 # SPDX-License-Identifier: MIT
+if(CONFIG_ZMAPFLOW_SPLIT_RECONNECT)
+  include(${CMAKE_CURRENT_LIST_DIR}/reconnect.cmake)
+endif()
+
 if(CONFIG_ZMAPFLOW_STATUS_SYNC OR CONFIG_ZMAPFLOW_OLED_PORTRAIT)
   zephyr_library()
   zephyr_include_directories(include)

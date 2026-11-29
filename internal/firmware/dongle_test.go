@@ -86,6 +86,45 @@ func TestDongleRequiredRolesCannotBeOverridden(t *testing.T) {
 	}
 }
 
+func TestDongleScanRecoveryPreservesSleepAndDoesNotDependOnDisplayRelay(t *testing.T) {
+	r, p := fixture(t)
+	p.Options.Sleep = true
+	p.Options.SleepTimeoutMs = 60 * 60 * 1000
+	d, _ := r.Get(p.PluginID)
+	for _, variantID := range []string{"nice_nano_v2_dongle", "xiao_ble_dongle"} {
+		for _, sync := range []bool{false, true} {
+			p.VariantID = variantID
+			p.Options.PeripheralStatusSync = sync
+			v, err := project.Variant(p, d.Descriptor())
+			if err != nil {
+				t.Fatal(err)
+			}
+			files, err := Generate(p, r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := map[string]string{}
+			for _, f := range files {
+				got[f.Name] = f.Content
+			}
+			for _, name := range []string{"zmapflow-status/reconnect.cmake", "zmapflow-status/reconnect.py"} {
+				if got[name] == "" {
+					t.Fatalf("missing standalone scan repair: %s", name)
+				}
+			}
+			if !strings.Contains(got["sofle.conf"], "CONFIG_ZMK_SLEEP=y\nCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=3600000") {
+				t.Fatal("scan recovery changed the user's sleep preference")
+			}
+			for _, target := range v.Targets {
+				cmd := TargetBuildCommand(p, v, target)
+				if strings.Contains(cmd, "CONFIG_ZMAPFLOW_SPLIT_RECONNECT=y") != (target.Kind == "dongle") {
+					t.Fatalf("scan repair incorrectly scoped: %s, %s", variantID, target.ID)
+				}
+			}
+		}
+	}
+}
+
 func TestOptionalStatusSyncPersistsAndRoundTrips(t *testing.T) {
 	r, p := fixture(t)
 	if p.Options.PeripheralStatusSync {
