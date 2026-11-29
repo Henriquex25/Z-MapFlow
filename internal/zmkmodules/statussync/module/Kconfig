@@ -1,4 +1,12 @@
 # SPDX-License-Identifier: MIT
+config ZMAPFLOW_SPLIT_RECONNECT
+    bool "Recover split central scanning after transient errors"
+    default n
+    depends on ZMK_SPLIT_BLE && ZMK_SPLIT_ROLE_CENTRAL
+    help
+      Apply the reviewed scan retry repair to the supported pinned ZMK central.
+      Does not reset bonds, restart the controller or change sleep settings.
+
 config ZMAPFLOW_STATUS_SYNC
     bool "Relay central layer and output state to peripherals"
     default n

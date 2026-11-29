@@ -105,6 +105,16 @@ For ordinary keymap updates, choose **Keyboard firmware**, leaving pairing intac
 
 The two peripheral halves cannot type directly into a computer without the dongle. To return to the usual setup, select the original nice!nano/SuperMini profile, follow the mandatory cleanup of the dongle and both halves, then flash the normal left/right firmware. After resetting the retired dongle, disconnect it; it receives no normal half firmware. The current half-central profile builds reset files for nice!nano and XIAO, including cleanup of a retired XIAO dongle. The legacy ZMK 0.3 profile builds only the nice!nano reset; return from a XIAO dongle through the current half-central profile before selecting legacy firmware. The original profile remains the default; choosing the dongle is explicit. When Studio USB was enabled through the preset, switching back moves that preset to the left central again. Re-pair any host Bluetooth connection as needed.
 
+## Reconnecting after sleep
+
+Deep sleep disconnects a half's Bluetooth radio; after a key wakes it, allow a few seconds for reconnection. The USB-powered dongle should not need a manual restart. **Waiting for dongle** means the display has no fresh central state; check whether keys also stop working before treating it as a lost link.
+
+The dongle profiles include scan recovery for the pinned ZMK revision. A failed scan start is retried after 500 ms, and a failed scan stop releases the reserved peripheral slot so the same half can try again. This does not clear pairing, restart the receiver, change the sleep timeout or change radio intervals. The repair is compiled independently of optional OLED synchronization, into the dongle only. The dependency checkout is left untouched; an unsupported source revision stops the build for review.
+
+To test this repair on an existing setup, reopen the updated app, rebuild and flash **only the dongle**. Keep the matching half firmware and pairing settings. Let both halves sleep, wake each and test typing; repeat with USB/Bluetooth output and an unconnected host profile if applicable. Physical validation of this recovery is pending. If it still fails, use [USB logging](./diagnostics) on the dongle and capture the failure before restarting it. Repeated pairing resets are not a remedy for every connection failure.
+
+See ZMK's [low power states](https://zmk.dev/docs/features/low-power-states) for the difference between idle and deep sleep.
+
 ## Technical references
 
 The hardware files live in `internal/devices/soflev2/dongle/`. The receiver uses mock scanning and the exact Sofle transform/physical layout from the pinned ZMK revision, with two disabled local sensor placeholders preserving peripheral sensor indices. Each half enables only its own upstream encoder. Hardware roles, reset behavior and target-specific flags come from the plugin rather than keyboard-specific conditions in the editor/build core.
