@@ -1,6 +1,7 @@
 import { tr, useLocale } from "../i18n";
 import { useKeyboardStore } from "../store/useKeyboardStore";
-import { targetFlag, setTargetFlag } from "../utils/targetSettings";
+import { targetFlag, targetOnlyFlag, setTargetFlag } from "../utils/targetSettings";
+import { SleepTimeoutField } from "./SleepTimeoutField";
 import type { Plugin } from "../types/keyboard";
 
 const fetchFlag = "CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING";
@@ -14,9 +15,38 @@ export function DongleSettings({ variant }: { variant: Plugin["variants"][number
   const fetching = targetFlag(project, central.id, fetchFlag, "n") === "y";
   const proxy = targetFlag(project, central.id, proxyFlag, "n") === "y";
   const interval = targetFlag(project, central.id, intervalFlag, "6");
+  const sleep = targetOnlyFlag(project, central.id, "CONFIG_ZMK_SLEEP", "n") === "y";
   return (
     <div className="dongle-settings">
       <h4>{tr("Dongle options")}</h4>
+
+      <div className="mt-3">
+        <label className="topology-sync-option">
+          <input
+            type="checkbox"
+            checked={sleep}
+            onChange={(e) =>
+              edit((p) =>
+                setTargetFlag(p, central.id, "CONFIG_ZMK_SLEEP", e.target.checked ? "y" : "n"),
+              )
+            }
+          />
+          <span>{tr("Automatic sleep on the dongle")}</span>
+        </label>
+        <p className="hint mt-2">
+          {tr("Off by default. The dongle stays available while the halves sleep.")}
+        </p>
+        {sleep && (
+          <>
+            <p className="binding-error" role="note">
+              {tr(
+                "On battery, sleeping disconnects the halves. This dongle has no wake key: reset or power-cycle it to wake. USB power normally prevents sleep.",
+              )}
+            </p>
+            <SleepTimeoutField key={central.id} targetId={central.id} />
+          </>
+        )}
+      </div>
 
       <div className="flex flex-wrap gap-4 mt-3">
         <label>

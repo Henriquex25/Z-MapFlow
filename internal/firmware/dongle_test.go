@@ -120,7 +120,68 @@ func TestDongleScanRecoveryPreservesSleepAndDoesNotDependOnDisplayRelay(t *testi
 				if strings.Contains(cmd, "CONFIG_ZMAPFLOW_SPLIT_RECONNECT=y") != (target.Kind == "dongle") {
 					t.Fatalf("scan repair incorrectly scoped: %s, %s", variantID, target.ID)
 				}
+				if target.Kind == "dongle" && !strings.Contains(cmd, "-DCONFIG_ZMK_SLEEP=n") {
+					t.Fatal("dongle inherited the halves' sleep preference")
+				}
 			}
+		}
+	}
+}
+
+func TestDongleSleepIsIndependentAndSurvivesBuildMatrixRoundTrip(t *testing.T) {
+	r, p := fixture(t)
+	d, _ := r.Get(p.PluginID)
+	for _, variantID := range []string{"nice_nano_v2_dongle", "xiao_ble_dongle"} {
+		p.VariantID = variantID
+		v, _ := project.Variant(p, d.Descriptor())
+		for _, halfSleep := range []bool{false, true} {
+			p.Options.Sleep = halfSleep
+			p.Options.SleepTimeoutMs = 3600000
+			p.ExtraConfig = "CONFIG_ZMK_SLEEP=y\nCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=120000"
+			p.BuildTargets = nil
+			if cmd := TargetBuildCommand(p, v, v.Targets[0]); !strings.Contains(cmd, "-DCONFIG_ZMK_SLEEP=n") {
+				t.Fatal("global flag unexpectedly enabled dongle sleep", cmd)
+			}
+			p.BuildTargets = []models.BuildTarget{{TargetID: "dongle", CMakeArgs: []string{"-DCONFIG_ZMK_SLEEP=y"}}}
+			if cmd := TargetBuildCommand(p, v, v.Targets[0]); !strings.Contains(cmd, "-DCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=3600000") {
+				t.Fatal("dongle did not get its independent default timeout", cmd)
+			}
+			p.BuildTargets = []models.BuildTarget{{TargetID: "dongle", CMakeArgs: []string{"-DCONFIG_ZMK_SLEEP:BOOL=y", "-DCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=1800000"}}}
+			cmd := TargetBuildCommand(p, v, v.Targets[0])
+			if !strings.Contains(cmd, "-DCONFIG_ZMK_SLEEP=y") || !strings.Contains(cmd, "-DCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=1800000") || strings.Count(cmd, "-DCONFIG_ZMK_SLEEP") != 1 {
+				t.Fatal("explicit receiver sleep not applied once", cmd)
+			}
+			files, err := Generate(p, r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, f := range files {
+				if f.Name != "build.yaml" {
+					continue
+				}
+				imported, err := keymap.ImportBuildMatrix(f.Content, p, r)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := TargetBuildCommand(imported, v, v.Targets[0]); got != cmd {
+					t.Fatalf("sleep configuration changed on export/import:\n%s\n%s", cmd, got)
+				}
+			}
+			p.BuildTargets[0].CMakeArgs[0] = "-DCONFIG_ZMK_SLEEP=n"
+			cmd = TargetBuildCommand(p, v, v.Targets[0])
+			if !strings.Contains(cmd, "-DCONFIG_ZMK_SLEEP=n") || strings.Contains(cmd, "-DCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=") {
+				t.Fatal("disabled dongle sleep still has an active timeout", cmd)
+			}
+			if p.Options.Sleep != halfSleep || p.Options.SleepTimeoutMs != 3600000 {
+				t.Fatal("dongle preference changed the halves")
+			}
+		}
+	}
+	p.ExtraConfig = ""
+	for _, arg := range []string{"-DCONFIG_ZMK_SLEEP=1", "-DCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=0", "-DCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=86400001", "-DCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=1.5"} {
+		p.BuildTargets = []models.BuildTarget{{TargetID: "dongle", CMakeArgs: []string{arg}}}
+		if project.Validate(p, r) == nil {
+			t.Fatal("invalid dongle power flag accepted", arg)
 		}
 	}
 }

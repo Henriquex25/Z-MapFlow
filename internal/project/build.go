@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"z-mapflow/internal/models"
 	"z-mapflow/internal/storage"
@@ -33,6 +34,9 @@ func EffectiveTargetSettings(p models.Project, target models.Target) models.Buil
 	for name, value := range PortraitDisplayConfig(p, target) {
 		managed[name] = value
 	}
+	for name, value := range DonglePowerConfig(p, target) {
+		managed[name] = value
+	}
 	if !p.Options.Display {
 		kept := []string{}
 		for _, s := range settings.Snippets {
@@ -46,6 +50,9 @@ func EffectiveTargetSettings(p models.Project, target models.Target) models.Buil
 	for _, arg := range settings.CMakeArgs {
 		parts := cmakeArg.FindStringSubmatch(arg)
 		if len(parts) > 0 {
+			if target.Kind == "dongle" && parts[1] == "CONFIG_ZMK_IDLE_SLEEP_TIMEOUT" && managed["CONFIG_ZMK_SLEEP"] != "y" {
+				continue
+			}
 			if _, exists := managed[parts[1]]; exists {
 				continue
 			}
@@ -123,6 +130,17 @@ func ValidateBuild(p models.Project, plugin models.Plugin) error {
 				return fmt.Errorf("argumento CMake inválido: use -DNOME=valor")
 			}
 			name := parts[1]
+			if definition.Kind == "dongle" {
+				if name == "CONFIG_ZMK_SLEEP" && parts[2] != "y" && parts[2] != "n" {
+					return fmt.Errorf("Dongle sleep must be y or n.")
+				}
+				if name == "CONFIG_ZMK_IDLE_SLEEP_TIMEOUT" {
+					n, err := strconv.Atoi(parts[2])
+					if err != nil || n < MinSleepTimeoutMs || n > MaxSleepTimeoutMs {
+						return fmt.Errorf("Use a sleep timeout between 1 second and 24 hours.")
+					}
+				}
+			}
 			if strings.HasPrefix(name, "CONFIG_ZMAPFLOW_OLED_") {
 				return fmt.Errorf("Use the OLED orientation controls instead of manual portrait flags.")
 			}

@@ -41,7 +41,7 @@ export function ConnectionTopology({ variant }: { variant: Plugin["variants"][nu
       </p>
       <p className="hint">
         {tr(
-          "Display and sleep controls apply to the keyboard halves. The USB dongle has no OLED or local encoder and stays awake.",
+          "Display and keyboard sleep controls apply to the halves. Dongle sleep is separate and off by default.",
         )}
       </p>
       <p className="hint">

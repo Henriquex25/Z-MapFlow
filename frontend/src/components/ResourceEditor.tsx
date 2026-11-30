@@ -1117,9 +1117,13 @@ function KeyboardSettings() {
                     })
                   }
                 />{" "}
-                {tr("Automatic sleep")}{" "}
+                {tr(
+                  variant.targets.some((t) => t.kind === "dongle")
+                    ? "Automatic sleep on the halves"
+                    : "Automatic sleep",
+                )}{" "}
               </label>
-              <SleepTimeoutField />
+              <SleepTimeoutField halves={variant.targets.some((t) => t.kind === "dongle")} />
             </>
           )}
           {plugin.disableSleep && (

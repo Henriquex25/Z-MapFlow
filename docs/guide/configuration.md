@@ -50,6 +50,8 @@ In **Settings → Bluetooth and power**, **Sleep timeout (minutes)** sets the in
 
 The backend validates the value and converts it to milliseconds for the saved project and ZMK's `CONFIG_ZMK_IDLE_SLEEP_TIMEOUT`. Opening an existing project or importing a `.conf` preserves its exact millisecond value, including a value that is not a whole number of minutes. Enable **Automatic sleep** to use this timeout.
 
+With a central dongle, these controls are labeled **Automatic sleep on the halves** and **Half sleep timeout (minutes)**. The receiver stays awake by default. Its independent, optional sleep setting is under [Dongle options](./dongle#native-dongle-options); enabling battery sleep on a receiver without a wake key can require a physical reset to use it again.
+
 ## Edit combos, macros and behaviors
 
 Combos, macros, behaviors and conditional-layer rules start collapsed. Their name and header actions remain available. Use the arrow to expand one resource; other cards keep their state. Opening and closing is animated, with reduced-motion preferences respected and the header kept in place. An invalid unfinished field keeps its card open until corrected, so collapsing cannot hide a save error.
