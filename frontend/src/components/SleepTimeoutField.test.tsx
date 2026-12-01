@@ -155,3 +155,66 @@ it("does not reapply a pending timeout after discarding changes", async () => {
   expect(screen.getByRole("spinbutton")).toHaveValue(15);
   expect(Object.values(useKeyboardStore.getState().draftErrors)).toHaveLength(0);
 });
+
+it("validates half and dongle timeouts concurrently without dropping either edit", async () => {
+  let half!: (n: number) => void, dongle!: (n: number) => void;
+  vi.mocked(api.sleepTimeoutMilliseconds)
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          half = resolve;
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          dongle = resolve;
+        }),
+    );
+  render(
+    <>
+      <SleepTimeoutField />
+      <SleepTimeoutField targetId="dongle" />
+    </>,
+  );
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Sleep timeout (minutes)" }), {
+    target: { value: "10" },
+  });
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Dongle sleep timeout (minutes)" }), {
+    target: { value: "30" },
+  });
+  expect(Object.values(useKeyboardStore.getState().draftErrors)).toHaveLength(2);
+  await act(async () => {
+    dongle(1800000);
+    half(600000);
+  });
+  expect(useKeyboardStore.getState().project!.options.sleepTimeoutMs).toBe(600000);
+  expect(useKeyboardStore.getState().project!.buildTargets![0].cmakeArgs).toContain(
+    "-DCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=1800000",
+  );
+  expect(Object.values(useKeyboardStore.getState().draftErrors)).toHaveLength(0);
+});
+
+it("does not recreate dongle settings when switching topology during validation", async () => {
+  let finish!: (n: number) => void;
+  vi.mocked(api.sleepTimeoutMilliseconds).mockImplementation(
+    () =>
+      new Promise((r) => {
+        finish = r;
+      }),
+  );
+  const { unmount } = render(<SleepTimeoutField targetId="dongle" />);
+  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "30" } });
+  act(() =>
+    useKeyboardStore.getState().edit((p) => {
+      p.variantId = "another-profile";
+      p.buildTargets = [];
+    }),
+  );
+  unmount();
+  await act(async () => {
+    finish(1800000);
+  });
+  expect(useKeyboardStore.getState().project!.buildTargets).toEqual([]);
+  expect(Object.values(useKeyboardStore.getState().draftErrors)).toHaveLength(0);
+});

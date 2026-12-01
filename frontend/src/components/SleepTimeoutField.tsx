@@ -3,14 +3,28 @@ import { localizeMessage, tr, useLocale } from "../i18n";
 import { api } from "../services/api";
 import { useKeyboardStore } from "../store/useKeyboardStore";
 import { useDraftError } from "../utils/useDraftError";
+import { setTargetFlag, targetOnlyFlag } from "../utils/targetSettings";
+import type { Project } from "../types/keyboard";
 
-const validationKey = "pending:sleep-timeout";
 let requestSequence = 0;
+const latestRequests = new Map<string, number>();
 
-export function SleepTimeoutField() {
+export function SleepTimeoutField({
+  targetId,
+  halves = false,
+}: {
+  targetId?: string;
+  halves?: boolean;
+}) {
   useLocale();
-  const value = useKeyboardStore((s) => s.project?.options.sleepTimeoutMs ?? 900000);
+  const validationKey = `pending:sleep-timeout${targetId ? `:${targetId}` : ""}`;
+  const readValue = (project: Project | null) =>
+    targetId && project
+      ? Number(targetOnlyFlag(project, targetId, "CONFIG_ZMK_IDLE_SLEEP_TIMEOUT", "3600000"))
+      : (project?.options.sleepTimeoutMs ?? 900000);
+  const value = useKeyboardStore((s) => readValue(s.project));
   const initial = useKeyboardStore((s) => s.initialProject);
+  const variantId = useKeyboardStore((s) => s.project?.variantId);
   const [draft, setDraft] = useState(String(value / 60000));
   const [error, setError] = useState("");
   const pending = useKeyboardStore((s) => !!s.draftErrors[validationKey]);
@@ -37,6 +51,7 @@ export function SleepTimeoutField() {
 
   async function change(text: string) {
     const current = ++requestSequence;
+    latestRequests.set(validationKey, current);
     setDraft(text);
     awaiting.current = false;
     useKeyboardStore.getState().setDraftError(validationKey, "");
@@ -54,27 +69,31 @@ export function SleepTimeoutField() {
       const milliseconds = await api.sleepTimeoutMilliseconds(minutes);
       const state = useKeyboardStore.getState();
       if (
-        current !== requestSequence ||
+        current !== latestRequests.get(validationKey) ||
         !state.draftErrors[validationKey] ||
         state.initialProject !== initial ||
-        state.project?.options.sleepTimeoutMs !== value
+        (targetId && state.project?.variantId !== variantId) ||
+        readValue(state.project) !== value
       ) {
-        if (current === requestSequence && mounted.current) {
+        if (current === latestRequests.get(validationKey) && mounted.current) {
           awaiting.current = false;
-          setDraft(String((state.project?.options.sleepTimeoutMs ?? value) / 60000));
+          setDraft(String(readValue(state.project) / 60000));
         }
         return;
       }
       awaiting.current = false;
       state.edit((p) => {
-        p.options.sleepTimeoutMs = milliseconds;
+        if (targetId)
+          setTargetFlag(p, targetId, "CONFIG_ZMK_IDLE_SLEEP_TIMEOUT", String(milliseconds));
+        else p.options.sleepTimeoutMs = milliseconds;
       });
     } catch (e) {
       const state = useKeyboardStore.getState();
       if (
-        current === requestSequence &&
+        current === latestRequests.get(validationKey) &&
         state.draftErrors[validationKey] &&
-        state.initialProject === initial
+        state.initialProject === initial &&
+        (!targetId || state.project?.variantId === variantId)
       ) {
         awaiting.current = false;
         const message = e instanceof Error ? e.message : String(e);
@@ -82,12 +101,19 @@ export function SleepTimeoutField() {
         else useKeyboardStore.setState({ error: message });
       }
     } finally {
-      if (current === requestSequence) useKeyboardStore.getState().setDraftError(validationKey, "");
+      if (current === latestRequests.get(validationKey))
+        useKeyboardStore.getState().setDraftError(validationKey, "");
     }
   }
   return (
     <label className="form-label">
-      {tr("Sleep timeout (minutes)")}
+      {tr(
+        targetId
+          ? "Dongle sleep timeout (minutes)"
+          : halves
+            ? "Half sleep timeout (minutes)"
+            : "Sleep timeout (minutes)",
+      )}
       <input
         className={`field w-28${error ? " invalid-field" : ""}`}
         type="number"

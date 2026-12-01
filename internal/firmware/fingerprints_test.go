@@ -46,6 +46,12 @@ func TestFlashAdviceDistinguishesBindingsFromPeripheralInputs(t *testing.T) {
 	if h["dongle"] == original["dongle"] || h["left"] != original["left"] {
 		t.Fatal("target-only logging affected wrong devices")
 	}
+	dongleSleep := clone()
+	dongleSleep.BuildTargets = []models.BuildTarget{{TargetID: "dongle", CMakeArgs: []string{"-DCONFIG_ZMK_SLEEP=y", "-DCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=1800000"}}}
+	h = hashes(dongleSleep)
+	if h["dongle"] == original["dongle"] || h["left"] != original["left"] || h["right"] != original["right"] {
+		t.Fatal("dongle-only sleep preference affected flash advice for the halves")
+	}
 	for name, change := range map[string]func(*models.Project){
 		"sleep":   func(p *models.Project) { p.Options.Sleep = !p.Options.Sleep },
 		"sync":    func(p *models.Project) { p.Options.PeripheralStatusSync = !p.Options.PeripheralStatusSync },

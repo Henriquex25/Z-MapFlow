@@ -5,6 +5,10 @@ import { useKeyboardStore, isDirty } from "../store/useKeyboardStore";
 import { useAppPreferences } from "../i18n";
 import { changeHardwareVariant } from "../utils/hardwareVariant";
 import { ConnectionTopology } from "./ConnectionTopology";
+import { api } from "../services/api";
+import { vi } from "vitest";
+import { waitFor } from "@testing-library/react";
+vi.mock("../services/api", () => ({ api: { sleepTimeoutMilliseconds: vi.fn() } }));
 beforeEach(() => useAppPreferences.setState({ locale: "en" }));
 it("keeps synchronization off by default and saves it as an independent, undoable option", () => {
   const session = dongleFixture();
@@ -59,4 +63,38 @@ it("configures native dongle battery reporting and radio interval on the central
     "dongle",
   ]);
   expect(useKeyboardStore.getState().savedProject!.buildTargets).toBeUndefined();
+});
+
+it("keeps dongle sleep off independently of the halves and global flags", async () => {
+  const session = dongleFixture();
+  session.project.variantId = "dongle";
+  session.project.options.sleep = true;
+  session.project.options.sleepTimeoutMs = 3600000;
+  session.project.extraConfig = "CONFIG_ZMK_SLEEP=y\nCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=120000";
+  useKeyboardStore.getState().initialize(session);
+  vi.mocked(api.sleepTimeoutMilliseconds).mockResolvedValue(1800000);
+  render(<ConnectionTopology variant={session.plugin.variants[1]} />);
+  const checkbox = screen.getByRole("checkbox", { name: "Automatic sleep on the dongle" });
+  expect(checkbox).not.toBeChecked();
+  expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+  fireEvent.click(checkbox);
+  expect(screen.getByRole("note")).toHaveTextContent("reset or power-cycle");
+  const timeout = screen.getByRole("spinbutton", { name: "Dongle sleep timeout (minutes)" });
+  expect(timeout).toHaveValue(60);
+  fireEvent.change(timeout, { target: { value: "30" } });
+  await waitFor(() =>
+    expect(useKeyboardStore.getState().project!.buildTargets![0].cmakeArgs).toContain(
+      "-DCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=1800000",
+    ),
+  );
+  fireEvent.click(checkbox);
+  const state = useKeyboardStore.getState();
+  expect(state.project!.buildTargets![0].cmakeArgs).toContain("-DCONFIG_ZMK_SLEEP=n");
+  expect(state.project!.options.sleep).toBe(true);
+  expect(state.project!.options.sleepTimeoutMs).toBe(3600000);
+  expect(state.savedProject!.buildTargets).toBeUndefined();
+  fireEvent.click(checkbox);
+  expect(screen.getByRole("spinbutton")).toHaveValue(30);
+  act(() => useKeyboardStore.getState().undoChanges());
+  expect(checkbox).not.toBeChecked();
 });

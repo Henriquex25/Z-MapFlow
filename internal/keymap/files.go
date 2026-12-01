@@ -261,6 +261,11 @@ func ImportBuildMatrix(source string, p models.Project, registry *devices.Regist
 					if t.ID == id {
 						value, known := t.Config[match[1]]
 						managed = known && value == match[2]
+						// The receiver's off-by-default sleep flag is regenerated.
+						// An explicit opt-in must remain a user setting on import.
+						if value, known := project.DonglePowerConfig(models.Project{}, t)[match[1]]; known && value == match[2] {
+							managed = true
+						}
 						candidate := p
 						candidate.BuildTargets = []models.BuildTarget{settings}
 						if value, known := project.PortraitDisplayConfig(candidate, t)[match[1]]; known {

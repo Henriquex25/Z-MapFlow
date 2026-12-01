@@ -32,11 +32,18 @@ ZMK's [official dongle guide](https://zmk.dev/docs/hardware-integration/dongle) 
 
 Under **Settings → Keyboard and firmware → Dongle options**:
 
+- **Automatic sleep on the dongle** is off by default, independently of the halves. If enabled, **Dongle sleep timeout (minutes)** starts at 60 minutes and can be changed separately.
 - **Fetch battery levels from both halves** enables ZMK's peripheral battery polling on the central.
 - **Report peripheral batteries to Bluetooth hosts** enables the additional Bluetooth Battery Service and also enables fetching. Turning fetching off also disables reporting. It does not add battery reports to USB HID; host support for multiple batteries varies.
 - **Split Bluetooth connection interval** offers 7.5 ms (default), 15 ms and 30 ms. Longer intervals reduce radio connection-event frequency while increasing response time. The app converts milliseconds to the 1.25 ms units used by `CONFIG_ZMK_SPLIT_BLE_PREF_INT`.
 
 These controls preserve per-target Kconfig settings in the project and generated `build.yaml`. Rebuild and flash the dongle after changing them. They are independent of the optional layer/connection OLED relay. The existing Bluetooth profile count and Studio USB preset also apply to the central. Further flags and snippets remain available in advanced target settings; peripheral count and roles stay fixed to the physical topology. See [ZMK split settings](https://zmk.dev/docs/config/split).
+
+With dongle sleep off, the receiver is explicitly built with `CONFIG_ZMK_SLEEP=n`, even when the halves or global advanced flags enable sleep. It remains available while powered. Changing this option requires only a dongle flash, without clearing pairing; the halves keep their own timeout.
+
+::: warning Battery-powered dongle sleep
+The supported bare receivers have no wake key. Sleeping disconnects both halves and can require physical RESET or power cycling to resume; keys on disconnected halves cannot wake the receiver. ZMK normally prevents deep sleep while it detects USB power. Leave this option off for an always-available receiver.
+:::
 
 ## Enter the dongle bootloader with a combo
 
@@ -47,7 +54,7 @@ Create and expand a combo, choose two deliberate trigger positions, then select 
 ## First setup
 
 1. Export your project as a backup. In **Settings → Keyboard and firmware → Hardware variant**, choose the USB dongle profile. Your layers, bindings, macros, combos and behaviors stay in the project. The Studio USB preset moves to the new central if previously enabled. Target settings for devices absent from the selected profile are removed; other settings are retained.
-2. Keep or disable **Display** according to the OLEDs on your halves. Display and automatic sleep controls apply to the halves; the receiver has no OLED/local encoder and stays awake. Bluetooth profiles reserve two additional connection/pairing slots for the peripherals.
+2. Keep or disable **Display** according to the OLEDs on your halves. **Automatic sleep on the halves** and **Half sleep timeout (minutes)** control the halves. The receiver has no OLED/local encoder and stays awake by default; its optional sleep control is separate under **Dongle options**. Bluetooth profiles reserve two additional connection/pairing slots for the peripherals.
 3. Choose **Save and build**. Current ZMK dongle profiles produce three device firmwares and two controller-specific reset files. The wizard selects the matching reset; do not send every file to every device. Roles and receiver-specific settings are managed by the profile; contradictory target flags are rejected before saving/building. The Studio USB preset applies to the dongle.
 4. Open **Flash firmware**. On the first tracked use, select the setup **currently installed** (a keyboard half as central when migrating from the ordinary setup), or choose **I’m not sure**. The wizard makes **1. Reset every device** mandatory before **2. Install keyboard firmware**. For **each** of USB dongle, Left and Right: connect that device, double-press RESET, select its UF2 drive, review and send the reset firmware. Wait for it to restart, choose **Controller restarted — acknowledge**, then disconnect it or turn that half off. Sending the file alone does not unlock the next stage. Reset clears Bluetooth bonds and stored ZMK settings, including Studio changes; it preserves the bootloader and the project saved in Z-MapFlow. A transfer/restart acknowledgement does not independently verify the erased settings.
 5. Choose **Continue with keyboard firmware**. Put each device back in the bootloader and send its matching firmware: dongle, left, right. Keep the receiver connected to the computer by USB, power both halves, and test switches and encoder rotations/clicks on both sides. The app cannot identify a half from its UF2 volume: select the actual connected device.

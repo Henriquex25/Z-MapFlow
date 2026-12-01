@@ -50,6 +50,8 @@ Em **Configurações → Bluetooth e energia**, **Inatividade para repouso (minu
 
 O backend valida o valor e converte para milissegundos no projeto salvo e em `CONFIG_ZMK_IDLE_SLEEP_TIMEOUT` do ZMK. Abrir um projeto ou importar um `.conf` preserva o valor exato em milissegundos, mesmo quando ele não corresponde a minutos inteiros. Ative **Repouso automático** para usar esse tempo.
 
+Com dongle central, esses controles passam a se chamar **Repouso automático das metades** e **Inatividade das metades para repouso (minutos)**. O receptor permanece acordado por padrão. O repouso opcional dele é independente e fica em [Opções do dongle](./dongle); ativá-lo na bateria em um receptor sem tecla para despertar pode exigir reset físico para voltar a usá-lo.
+
 ## Editar combos, macros e comportamentos
 
 Combos, macros, comportamentos e regras de camadas condicionais começam recolhidos. O nome e as ações do cabeçalho continuam disponíveis. Use a seta para expandir um recurso; os demais mantêm seu estado. A abertura e o fechamento são animados, respeitam a preferência de movimento reduzido e mantêm o cabeçalho parado. Um campo incompleto inválido mantém o cartão aberto até a correção, para não esconder erros de salvamento.

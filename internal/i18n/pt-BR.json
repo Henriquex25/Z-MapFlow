@@ -1063,5 +1063,13 @@
   "Invert {0} vertical OLED": "Inverter OLED vertical {0}",
   "Vertical uses the standard theme fonts and icons. Names and messages scroll only when they do not fit. A normal peripheral cannot show the central's layer; a dongle setup needs status synchronization. The 180° option reverses either layout. Hardware testing is pending.": "O modo vertical usa fontes e ícones do tema padrão. Nomes e mensagens rolam apenas quando não cabem na tela. Um periférico comum não conhece a camada do central; com dongle, ative a sincronização de status. A opção de 180° inverte qualquer layout. O teste no hardware está pendente.",
   "Loading release notes…": "Carregando notas da versão…",
-  "Vertical uses narrow 14px text and standard ZMK icons. Names and messages scroll only when they do not fit. A normal peripheral cannot show the central's layer; a dongle setup needs status synchronization. The 180° option reverses either layout. Hardware testing is pending.": "O modo vertical usa texto estreito de 14px e ícones padrão do ZMK. Nomes e mensagens rolam apenas quando não cabem na tela. Um periférico comum não conhece a camada do central; com dongle, ative a sincronização de status. A opção de 180° inverte qualquer layout. O teste no hardware está pendente."
+  "Vertical uses narrow 14px text and standard ZMK icons. Names and messages scroll only when they do not fit. A normal peripheral cannot show the central's layer; a dongle setup needs status synchronization. The 180° option reverses either layout. Hardware testing is pending.": "O modo vertical usa texto estreito de 14px e ícones padrão do ZMK. Nomes e mensagens rolam apenas quando não cabem na tela. Um periférico comum não conhece a camada do central; com dongle, ative a sincronização de status. A opção de 180° inverte qualquer layout. O teste no hardware está pendente.",
+  "Automatic sleep on the dongle": "Repouso automático do dongle",
+  "Dongle sleep timeout (minutes)": "Inatividade do dongle para repouso (minutos)",
+  "Off by default. The dongle stays available while the halves sleep.": "Desativado por padrão. O dongle permanece disponível enquanto as metades dormem.",
+  "On battery, sleeping disconnects the halves. This dongle has no wake key: reset or power-cycle it to wake. USB power normally prevents sleep.": "Na bateria, o repouso desconecta as metades. Este dongle não tem tecla para despertar: use RESET ou desligue e ligue a alimentação. A alimentação USB normalmente impede o repouso.",
+  "Display and keyboard sleep controls apply to the halves. Dongle sleep is separate and off by default.": "Os controles de display e repouso do teclado se aplicam às metades. O repouso do dongle é separado e desativado por padrão.",
+  "Dongle sleep must be y or n.": "O repouso do dongle deve ser y ou n.",
+  "Automatic sleep on the halves": "Repouso automático das metades",
+  "Half sleep timeout (minutes)": "Inatividade das metades para repouso (minutos)"
 }

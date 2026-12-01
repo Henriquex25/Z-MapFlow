@@ -170,6 +170,10 @@ func TestDockerIntegration(t *testing.T) {
 		p.VariantID = variant
 	}
 	p.Options.PeripheralStatusSync = os.Getenv("ZMAPFLOW_DOCKER_STATUS_SYNC") == "1"
+	if os.Getenv("ZMAPFLOW_DOCKER_DONGLE_SLEEP") == "1" {
+		p.Options.Sleep = false // Exercise dongle-only battery sleep.
+		p.BuildTargets = append(p.BuildTargets, models.BuildTarget{TargetID: "dongle", CMakeArgs: []string{"-DCONFIG_ZMK_SLEEP=y", "-DCONFIG_ZMK_IDLE_SLEEP_TIMEOUT=1800000"}})
+	}
 	for _, half := range []string{"left", "right"} {
 		settings := models.BuildTarget{TargetID: half}
 		if os.Getenv("ZMAPFLOW_DOCKER_ROTATE_"+strings.ToUpper(half)) == "1" {

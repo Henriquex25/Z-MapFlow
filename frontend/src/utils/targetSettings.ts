@@ -5,12 +5,17 @@ export function targetFlag(p: Project, targetId: string, name: string, fallback:
   const global = configEntries(p.extraConfig ?? "")
     .filter((f) => f.name === name)
     .at(-1)?.value;
+  return targetOnlyFlag(p, targetId, name, global ?? fallback);
+}
+
+// Power on a receiver is independent of the halves and global Kconfig flags.
+export function targetOnlyFlag(p: Project, targetId: string, name: string, fallback: string) {
   const target = p.buildTargets
     ?.find((t) => t.targetId === targetId)
     ?.cmakeArgs?.map((arg) => /^-D(CONFIG_\w+)(?::[^=]+)?=(.*)$/.exec(arg))
     .filter((arg) => arg?.[1] === name)
     .at(-1)?.[2];
-  return target ?? global ?? fallback;
+  return target ?? fallback;
 }
 export function setTargetFlag(p: Project, targetId: string, name: string, value: string) {
   p.buildTargets ??= [];
