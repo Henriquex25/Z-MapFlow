@@ -7,7 +7,9 @@ on:
       - 'scripts/native*'
       - 'scripts/native-prototype/**'
       - 'internal/firmware/**'
+      - 'internal/nativeenv/**'
       - 'cmd/native-build-prototype/**'
+      - 'cmd/native-env-prototype/**'
 permissions:
   contents: read
 concurrency:
@@ -32,36 +34,39 @@ jobs:
       - name: Check Windows process-tree cleanup and build standalone consumer
         shell: pwsh
         run: |
+          go test ./internal/nativeenv -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test ./internal/firmware -run Native -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go build -o "$env:RUNNER_TEMP/native-env.exe" ./cmd/native-env-prototype
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go build -o "$env:RUNNER_TEMP/native-probe.exe" ./cmd/native-build-prototype
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Assemble private tools, SDK and pinned source modules
         shell: pwsh
         run: |
-          python scripts/native_windows_bundle.py --root "$env:RUNNER_TEMP/zmn-producer"
+          python scripts/native_windows_bundle.py --root "$env:RUNNER_TEMP/zmn-producer" --components "$env:RUNNER_TEMP/zmn-components" --discard-intermediates
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Compile with developer-tool PATH removed
+      - name: Install packages, compile offline and move a portable environment
         shell: pwsh
         run: |
-          $env:PATH = "$env:SystemRoot/System32"
-          $env:PYTHONPATH = 'C:/deliberately-invalid-python'
-          $env:CMAKE_PREFIX_PATH = 'C:/deliberately-invalid-cmake'
-          $env:ZEPHYR_SDK_INSTALL_DIR = 'C:/deliberately-invalid-sdk'
-          & "$env:RUNNER_TEMP/native-probe.exe" --bundle "$env:RUNNER_TEMP/zmn-producer/bundle" --cache "$env:RUNNER_TEMP/zmn-cache" --work "$env:RUNNER_TEMP/consumer João" --variant nice_nano_v2_dongle --status-sync
+          python scripts/native_environment_smoke.py --components "$env:RUNNER_TEMP/zmn-components" --manager "$env:RUNNER_TEMP/native-env.exe" --probe "$env:RUNNER_TEMP/native-probe.exe" --work "$env:RUNNER_TEMP/managed-native"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: native-windows-prototype-results
           path: |
-            ${{ runner.temp }}/consumer João/builds/**/build.log
-            ${{ runner.temp }}/consumer João/builds/**/result.json
-            ${{ runner.temp }}/consumer João/builds/**/artifacts/*
-            ${{ runner.temp }}/zmn-producer/bundle/provenance/*
-            ${{ runner.temp }}/zmn-producer/bundle/bundle.json
+            ${{ runner.temp }}/managed-native/*.log
+            ${{ runner.temp }}/managed-native/*.json
+            ${{ runner.temp }}/managed-native/**/builds/**/build.log
+            ${{ runner.temp }}/managed-native/**/builds/**/result.json
+            ${{ runner.temp }}/managed-native/**/builds/**/native-environment.json
+            ${{ runner.temp }}/managed-native/**/builds/**/artifacts/*
+            ${{ runner.temp }}/managed-native/effective/**
+            ${{ runner.temp }}/zmn-components/provenance/*
+            ${{ runner.temp }}/zmn-components/bundle.json
+            ${{ runner.temp }}/zmn-components/catalog.json
             ${{ runner.temp }}/zmn-producer/package-sizes.json
-            ${{ runner.temp }}/zmn-cache/build/**/zephyr/.config
-            ${{ runner.temp }}/zmn-cache/build/**/zmapflow-reconnect/central.c
           include-hidden-files: true
           retention-days: 7

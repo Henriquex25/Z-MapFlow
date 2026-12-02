@@ -18,6 +18,7 @@ import (
 	"z-mapflow/internal/devices/soflev2"
 	"z-mapflow/internal/firmware"
 	"z-mapflow/internal/models"
+	"z-mapflow/internal/nativeenv"
 	"z-mapflow/internal/project"
 )
 
@@ -30,6 +31,10 @@ func main() {
 
 func run() error {
 	bundle := flag.String("bundle", "", "prepared native bundle for the current Linux/Windows amd64 host")
+	environment := flag.String("environment", "", "managed native environment store (instead of --bundle)")
+	catalogURL := flag.String("catalog-url", "", "pinned package catalog URL for managed builds")
+	catalogSHA := flag.String("catalog-sha256", "", "trusted catalog SHA-256 for managed builds")
+	loopback := flag.Bool("allow-loopback-http", false, "developer fixture only: permit HTTP on literal loopback addresses")
 	work := flag.String("work", "", "private writable experiment directory, outside bundle")
 	cache := flag.String("cache", "", "optional native cache path without spaces; defaults to WORK/native-cache")
 	input := flag.String("project", "", "optional exported project JSON; default: synthetic Sofle fixture")
@@ -38,8 +43,11 @@ func run() error {
 	dongle := flag.Bool("status-sync", false, "enable status relay and portrait OLEDs on the synthetic fixture")
 	docker := flag.Bool("docker-baseline", false, "use the existing Docker provider for comparison")
 	flag.Parse()
-	if *work == "" || (!*docker && *bundle == "") {
+	if *work == "" || (!*docker && *bundle == "" && *environment == "") {
 		return fmt.Errorf("required: --bundle PATH --work PATH (or --docker-baseline --work PATH)")
+	}
+	if *environment != "" && (*docker || *bundle != "" || *cache != "" || *catalogSHA == "") {
+		return fmt.Errorf("managed builds require --catalog-sha256 and cannot use --bundle/--cache/--docker-baseline")
 	}
 	root, err := filepath.Abs(*work)
 	if err != nil {
@@ -82,6 +90,9 @@ func run() error {
 		*cache = filepath.Join(root, "native-cache")
 	}
 	var provider firmware.Provider = firmware.NativePrototypeProvider{BundleRoot: *bundle, CacheRoot: *cache}
+	if *environment != "" {
+		provider = firmware.ManagedNativePrototypeProvider{Environment: &nativeenv.Manager{Root: *environment, AllowLoopbackHTTP: *loopback}, Source: nativeenv.Source{URL: *catalogURL, SHA256: *catalogSHA}}
+	}
 	if *docker {
 		provider = firmware.DockerProvider{}
 	}

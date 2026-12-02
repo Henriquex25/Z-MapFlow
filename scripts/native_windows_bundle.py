@@ -13,7 +13,7 @@ import subprocess
 import zipfile
 
 from native_bundle_prototype import download, extract, command, PYTHON_PACKAGES, write_manifest
-from native_minimal_bundle import build_minimal, logical_size, PROFILE
+from native_minimal_bundle import build_minimal, components, logical_size, PROFILE
 
 
 MAMBA_URL = "https://conda.anaconda.org/conda-forge/win-64/micromamba-2.3.3-0.tar.bz2"
@@ -38,7 +38,11 @@ def find_tool(runtime, name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--components", type=Path, help="produce catalog/download archives in a fresh directory")
+    parser.add_argument("--discard-intermediates", action="store_true", help="after packing, remove only this producer's private tool/source staging data")
     args = parser.parse_args()
+    if args.discard_intermediates and not args.components:
+        parser.error("--discard-intermediates requires --components")
     if platform.system() != "Windows":
         parser.error("run this producer on native Windows x64")
     root = args.root.resolve()
@@ -120,6 +124,20 @@ def main():
     sizes = {name: logical_size(root / "bundle" / name) for name in ["runtime", "sdk", "sources"]}
     (root / "package-sizes.json").write_text(json.dumps({"unpackedBytes": sizes}, indent=2) + "\n")
     print(json.dumps({"unpackedBytes": sizes}, indent=2), flush=True)
+    if args.components:
+        component_root = args.components.resolve()
+        if component_root.is_relative_to(root):
+            parser.error("component output must be outside the disposable producer root")
+        components(root / "bundle", component_root)
+        if args.discard_intermediates:
+            def writable(function, path, _error):
+                os.chmod(path, 0o700)
+                function(path)
+            for name in ["staging", "full", "bundle", "mamba", "sdk-extract", "pip-cache"]:
+                path = root / name
+                if path.exists():
+                    shutil.rmtree(path, onexc=writable)
+            (root / "runtime.tar.gz").unlink(missing_ok=True)
     print("Prepared Windows package:", root / "bundle", flush=True)
 
 

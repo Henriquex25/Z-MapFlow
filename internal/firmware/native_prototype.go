@@ -16,21 +16,18 @@ import (
 	"time"
 	"unicode"
 	"z-mapflow/internal/models"
+	"z-mapflow/internal/nativeenv"
 	"z-mapflow/internal/project"
 )
 
 type NativePrototypeProvider struct {
 	BundleRoot string
 	CacheRoot  string
+	managed    *nativeenv.Installed
+	lease      *nativeenv.Lease
 }
 
-type nativeBundle struct {
-	Schema      int      `json:"schema"`
-	Platform    string   `json:"platform"`
-	ZMKRevision string   `json:"zmkRevision"`
-	ToolchainID string   `json:"toolchainId"`
-	Boards      []string `json:"boards,omitempty"`
-}
+type nativeBundle = nativeenv.Bundle
 
 func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.Project, plugin models.Plugin, log func(string)) error {
 	// Only platforms with a dedicated producer are eligible for this experiment.
@@ -51,7 +48,13 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 	if strings.IndexFunc(root+cache, unicode.IsSpace) >= 0 || strings.ContainsAny(root+cache, ";") {
 		return fmt.Errorf("pinned Zephyr does not support whitespace/semicolons in build paths; use bundle/cache paths without spaces (CLI: --cache PATH). Project/output folders may contain spaces")
 	}
-	data, err := os.ReadFile(filepath.Join(root, "bundle.json"))
+	manifestPath := filepath.Join(root, "bundle.json")
+	workspace, sdk, runtimeSource := filepath.Join(root, "sources"), filepath.Join(root, "sdk"), filepath.Join(root, "runtime")
+	if n.managed != nil {
+		manifestPath = n.managed.Manifest
+		workspace, sdk, runtimeSource = n.managed.Components["sources"], n.managed.Components["sdk"], n.managed.Components["runtime"]
+	}
+	data, err := os.ReadFile(manifestPath)
 	if err != nil {
 		return fmt.Errorf("read native bundle: %w", err)
 	}
@@ -63,14 +66,8 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 	if manifest.Schema != 1 || manifest.Platform != runtime.GOOS+"/"+runtime.GOARCH || manifest.ZMKRevision != plugin.ZMKRevision || len(plugin.Modules) != 0 || hashErr != nil || len(toolchain) != 32 {
 		return fmt.Errorf("native bundle does not match platform, ZMK revision or plugin modules")
 	}
-	for _, settings := range p.BuildTargets {
-		for _, arg := range settings.CMakeArgs {
-			name, _, _ := strings.Cut(strings.TrimPrefix(arg, "-D"), "=")
-			name, _, _ = strings.Cut(name, ":")
-			if name == "ZMK_EXTRA_MODULES" {
-				return fmt.Errorf("native prototype only supports the generated support module; external module paths need packaging support")
-			}
-		}
+	if err := nativeProjectModules(p, plugin); err != nil {
+		return err
 	}
 	variant, err := project.Variant(p, plugin)
 	if err != nil {
@@ -104,11 +101,10 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 	}
 	// Prepared sources remain read-only and shared. Only runtime relocation and
 	// generated build files need a writable cache; do not duplicate all Zephyr HALs.
-	workspace := filepath.Join(root, "sources")
 	identity := string(data) + "\n" + root
 	runtimeRoot := filepath.Join(cache, "runtime")
 	python := nativePython(runtimeRoot)
-	env := nativeEnvironment(root, runtimeRoot, workspace, state)
+	env := nativeEnvironmentSDK(sdk, runtimeRoot, workspace, state)
 	runtimeStamp := filepath.Join(cache, ".runtime-ready")
 	if previous, e := os.ReadFile(runtimeStamp); e == nil {
 		if string(previous) != identity+"\n"+cache {
@@ -120,11 +116,14 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 		}
 		log("ZMAPFLOW_STAGE:cache")
 		log("Preparing private runtime at its final installation path…")
-		if err = copyNativeTree(ctx, filepath.Join(root, "runtime"), runtimeRoot); err != nil {
+		if err = copyNativeTree(ctx, runtimeSource, runtimeRoot); err != nil {
 			return err
 		}
 		unpack := exec.CommandContext(ctx, python, "-I", "-B", "-X", "utf8", nativeUnpack(runtimeRoot))
 		unpack.Env = env
+		if n.lease != nil {
+			n.lease.Attach(unpack)
+		}
 		if err = nativeStream(unpack, log); err != nil {
 			return fmt.Errorf("relocate private runtime: %w", err)
 		}
@@ -143,7 +142,7 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 	if runtime.GOOS == "windows" {
 		gcc += ".exe"
 	}
-	for _, path := range []string{python, filepath.Join(root, "sdk", "arm-zephyr-eabi", "bin", gcc)} {
+	for _, path := range []string{python, filepath.Join(sdk, "arm-zephyr-eabi", "bin", gcc)} {
 		if info, e := os.Stat(path); e != nil || !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode()&0111 == 0) {
 			return fmt.Errorf("missing executable in native bundle: %s", path)
 		}
@@ -166,11 +165,17 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 		cmd := exec.CommandContext(ctx, python, args...)
 		cmd.Dir, cmd.Env = workspace, env
 		cmd.WaitDelay = 5 * time.Second
+		if n.lease != nil {
+			n.lease.Attach(cmd)
+		}
 		return nativeStream(cmd, log)
 	}
 	// Refuse an accidentally substituted source checkout. No network or west update.
 	git := exec.CommandContext(ctx, tools["git"], "-C", filepath.Join(workspace, "zmk"), "rev-parse", "HEAD")
 	git.Env = env
+	if n.lease != nil {
+		n.lease.Attach(git)
+	}
 	out, err := git.CombinedOutput()
 	if err != nil || strings.TrimSpace(string(out)) != plugin.ZMKRevision {
 		return fmt.Errorf("native ZMK source revision does not match the plugin: %s (%v)", out, err)
@@ -211,9 +216,29 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 	return nil
 }
 
+func nativeProjectModules(p models.Project, plugin models.Plugin) error {
+	if len(plugin.Modules) != 0 {
+		return fmt.Errorf("external plugin modules need native packaging support")
+	}
+	for _, settings := range p.BuildTargets {
+		for _, arg := range settings.CMakeArgs {
+			name, _, _ := strings.Cut(strings.TrimPrefix(arg, "-D"), "=")
+			name, _, _ = strings.Cut(name, ":")
+			if name == "ZMK_EXTRA_MODULES" {
+				return fmt.Errorf("native prototype only supports the generated support module; external module paths need packaging support")
+			}
+		}
+	}
+	return nil
+}
+
 // No inherited PATH, Python, CMake, Zephyr or compiler settings. This isolates
 // dependencies, not process permissions: this is not a security sandbox.
 func nativeEnvironment(root, runtimeRoot, workspace, state string) []string {
+	return nativeEnvironmentSDK(filepath.Join(root, "sdk"), runtimeRoot, workspace, state)
+}
+
+func nativeEnvironmentSDK(sdk, runtimeRoot, workspace, state string) []string {
 	env := []string{
 		"PATH=" + strings.Join(nativeBinDirs(runtimeRoot), string(os.PathListSeparator)),
 		"LD_LIBRARY_PATH=" + filepath.Join(runtimeRoot, "lib"),
@@ -227,7 +252,7 @@ func nativeEnvironment(root, runtimeRoot, workspace, state string) []string {
 		"WEST_CONFIG_SYSTEM=/dev/null", "WEST_CONFIG_GLOBAL=/dev/null",
 		"ZEPHYR_BASE=" + filepath.ToSlash(filepath.Join(workspace, "zephyr")),
 		"ZEPHYR_TOOLCHAIN_VARIANT=zephyr",
-		"ZEPHYR_SDK_INSTALL_DIR=" + filepath.ToSlash(filepath.Join(root, "sdk")),
+		"ZEPHYR_SDK_INSTALL_DIR=" + filepath.ToSlash(sdk),
 		"CMAKE_GENERATOR=Ninja",
 		"CMAKE_BUILD_PARALLEL_LEVEL=2",
 		"CCACHE_DISABLE=1",
