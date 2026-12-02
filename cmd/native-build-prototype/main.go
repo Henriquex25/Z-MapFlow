@@ -44,7 +44,7 @@ func run() error {
 	docker := flag.Bool("docker-baseline", false, "use the existing Docker provider for comparison")
 	flag.Parse()
 	if *work == "" || (!*docker && *bundle == "" && *environment == "") {
-		return fmt.Errorf("required: --bundle PATH --work PATH (or --docker-baseline --work PATH)")
+		return fmt.Errorf("required: --work PATH and one of --bundle PATH, --environment PATH or --docker-baseline")
 	}
 	if *environment != "" && (*docker || *bundle != "" || *cache != "" || *catalogSHA == "") {
 		return fmt.Errorf("managed builds require --catalog-sha256 and cannot use --bundle/--cache/--docker-baseline")

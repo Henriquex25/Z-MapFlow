@@ -209,6 +209,7 @@ func TestRepairDownloadsOnlyCorruptComponentAndResetsWorkspace(t *testing.T) {
 	file := filepath.Join(installed.Components["sdk"], "fixture")
 	os.Chmod(file, 0600)
 	os.WriteFile(file, bytes.Repeat([]byte{'b'}, 65536), 0555)
+	os.Chmod(file, 0555)
 	if err := manager.Verify(context.Background(), installed.ID); err == nil {
 		t.Fatal("same-size corruption was accepted")
 	}
@@ -296,8 +297,49 @@ func TestSharedComponentsSurviveRemovingAnotherVersion(t *testing.T) {
 	if err := manager.Verify(context.Background(), second.ID); err != nil {
 		t.Fatal(err)
 	}
+	// A bad new SDK must not replace a working environment/version.
+	f.mu.Lock()
+	f.cat.Components[1].SHA256 = strings.Repeat("c", 64)
+	f.cat.Components[1].ID = "sdk-" + strings.Repeat("c", 16)
+	brokenPin := f.publish(t, "-broken")
+	f.mu.Unlock()
+	if _, err := manager.Install(context.Background(), Source{URL: f.server.URL + "/catalog-broken.json", SHA256: brokenPin}, Requirement{}, false, nil); err == nil {
+		t.Fatal("corrupt new SDK was accepted")
+	}
+	if err := manager.Verify(context.Background(), second.ID); err != nil {
+		t.Fatal("failed upgrade damaged the working environment", err)
+	}
+	if err := manager.PruneUnused(); err != nil {
+		t.Fatal(err)
+	}
 	status, err := manager.Inspect()
 	if err != nil || len(status.Components) != 3 || len(status.Profiles) != 1 {
+		t.Fatal(status, err)
+	}
+}
+
+func TestUnreferencedCompletedDownloadsCanBeInspectedAndPruned(t *testing.T) {
+	f := newFixture(t)
+	manager := &Manager{Root: filepath.Join(t.TempDir(), "store"), AllowLoopbackHTTP: true}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, err := manager.Install(ctx, f.source(), Requirement{}, false, func(p Progress) {
+		if p.Component == "sdk" {
+			cancel()
+		}
+	})
+	if err == nil {
+		t.Fatal("cancelled install succeeded")
+	}
+	status, err := manager.Inspect()
+	if err != nil || len(status.Profiles) != 0 || len(status.Components) != 1 || status.Components[0].State != "unreferenced" {
+		t.Fatalf("completed unused component is hidden: %+v %v", status, err)
+	}
+	if err := manager.PruneUnused(); err != nil {
+		t.Fatal(err)
+	}
+	status, err = manager.Inspect()
+	if err != nil || len(status.Components) != 0 {
 		t.Fatal(status, err)
 	}
 }

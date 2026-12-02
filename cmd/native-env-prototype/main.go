@@ -21,7 +21,7 @@ func main() {
 
 func run() error {
 	if len(os.Args) < 2 {
-		return fmt.Errorf("usage: native-env-prototype install|repair|list|verify|remove|clear-cache --root PATH [--catalog-url URL --catalog-sha256 HASH | --id HASH]")
+		return fmt.Errorf("usage: native-env-prototype install|repair|list|verify|remove|clear-cache|prune --root PATH [--catalog-url URL --catalog-sha256 HASH | --id HASH]")
 	}
 	flags := flag.NewFlagSet(os.Args[1], flag.ContinueOnError)
 	root := flags.String("root", "", "dedicated installed/portable environment directory")

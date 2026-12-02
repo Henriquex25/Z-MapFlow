@@ -50,7 +50,7 @@ The command uses the real generator, saved project snapshot, build manager and U
 
 Selecting keyboard models is useful for presentation, but most download weight is shared. Sofle, Lily58 and Silakka Wireless use the same compiler, Zephyr/Nordic sources and host tools. Their model-specific definitions are small and already provided by the application/generator. Downloading a complete toolchain for each keyboard would duplicate hundreds of megabytes.
 
-The prototype therefore splits the prepared package into host runtime, nRF52840 SDK and pinned sources. A future application installer can infer those components from the selected keyboard/variant, download missing components on the first build and reuse them for other keyboards. A settings page can show installed components, their sizes and the keyboards using them; removal should respect shared usage and running builds. Host tools/SDK are OS-specific; reusing a bit-identical source archive between operating systems is not yet validated. There is no first-launch wizard or download manager in this prototype.
+The prototype therefore splits the prepared package into host runtime, nRF52840 SDK and pinned sources. The next backend phase adds a [managed installer and lifecycle CLI](native-environments.md), which installs/reuses pinned components for the selected keyboard/variant. A future settings page can show installed components, their sizes and the keyboards using them. Host tools/SDK are OS-specific; reusing a bit-identical source archive between operating systems is not yet validated. There is no desktop first-launch wizard or download-management UI in this prototype.
 
 To derive and measure a thin package from an immutable full Linux package:
 
