@@ -1,6 +1,6 @@
 # Portable native build experiment
 
-This is a developer prototype, **not a desktop feature or a supported replacement for Docker**. The application still uses Docker. Producers target Linux and Windows x86-64, the current pinned ZMK revision and an nRF52840 toolchain shared by compatible keyboards. See the dated results below for what was actually executed. macOS is outside this phase.
+This developer experiment now includes an [optional integrated desktop compiler](native-environments.md). **Docker remains the default; native packages are unpublished and are not a released replacement.** Producers target Linux and Windows x86-64, the current pinned ZMK revision and an nRF52840 toolchain shared by compatible keyboards. See the dated results below for what was actually executed. macOS is outside this phase.
 
 The experiment asks whether a prepared package can compile firmware without Docker, a system Python/Git/compiler, network access during compilation, global package installation or changes to the user's shell configuration. It isolates dependencies and settings; it is **not a security sandbox**. The operating system's kernel, dynamic loader and compatible system libraries remain requirements.
 
@@ -50,7 +50,7 @@ The command uses the real generator, saved project snapshot, build manager and U
 
 Selecting keyboard models is useful for presentation, but most download weight is shared. Sofle, Lily58 and Silakka Wireless use the same compiler, Zephyr/Nordic sources and host tools. Their model-specific definitions are small and already provided by the application/generator. Downloading a complete toolchain for each keyboard would duplicate hundreds of megabytes.
 
-The prototype therefore splits the prepared package into host runtime, nRF52840 SDK and pinned sources. The next backend phase adds a [managed installer and lifecycle CLI](native-environments.md), which installs/reuses pinned components for the selected keyboard/variant. A future settings page can show installed components, their sizes and the keyboards using them. Host tools/SDK are OS-specific; reusing a bit-identical source archive between operating systems is not yet validated. There is no desktop first-launch wizard or download-management UI in this prototype.
+The prototype therefore splits the prepared package into host runtime, nRF52840 SDK and pinned sources. The [managed installer and desktop settings](native-environments.md) install/reuse pinned components for the selected keyboard/variant and report tool/cache sizes. Host tools/SDK are OS-specific; reusing a bit-identical source archive between operating systems is not yet validated. The desktop offers explicit experimental selection; there is no first-launch wizard.
 
 To derive and measure a thin package from an immutable full Linux package:
 
@@ -156,7 +156,7 @@ The native run was 1.7% longer in this single ordered pair; no statistically mea
 
 [Native Windows CI](https://github.com/Henriquex25/Z-MapFlow/actions/runs/46810885165) assembled the Windows package from fresh downloads/clones and generated five Sofle dongle/relay/portrait/reset UF2s in 333.34 s with developer-tool PATH entries removed. All downloaded artifacts identify the nRF52840 UF2 family (`0xADA52840`). Native Windows process-tree cancellation passed in 0.04 s. This validates actual firmware execution of the Windows tools, rather than only cross-compiling Go; no Windows hardware/GUI/clean-end-user-machine validation is claimed. An initial run exposed CRLF conversion in the source checkout, fixed with explicit `core.eol=lf` and a Git-blob byte comparison rather than weakening the reconnection repair guard. Private Python now explicitly uses UTF-8, independent of the Windows locale.
 
-Full Go race/vet, 36 Python tests, the documentation build and normal Linux/Windows app CI passed. The extra native Windows workflow retains build logs, UF2s, provenance, package sizes and effective configuration for inspection. Local experiment records are under `build/native-prototype/stage2/`; large packages/caches are ignored. Docker remains the app default; this phase adds no first-launch selection, download UI, native desktop preference, macOS build, release or hardware flash.
+Full Go race/vet, 36 Python tests, the documentation build and normal Linux/Windows app CI passed in that round. The extra native Windows workflow retains build logs, UF2s, provenance, package sizes and effective configuration for inspection. Local experiment records are under `build/native-prototype/stage2/`; large packages/caches are ignored. Docker remained the app default; that measurement round did not include desktop integration. The later [managed desktop phase](native-environments.md) adds experimental preferences and preparation controls, with publication and hardware validation still pending.
 
 ## Acceptance and remaining work
 
@@ -165,7 +165,7 @@ Full Go race/vet, 36 Python tests, the documentation build and normal Linux/Wind
 - Compare first preparation, first build and repeat build separately; record package/disk sizes and memory.
 - Check ordinary halves, dongle relay/portrait/reset targets, actual UF2 family and generated effective configuration.
 - Test interrupted jobs and cache isolation. Physical keyboard validation remains separate.
-- Create and test native Windows/macOS packages early. Cross-compiling this Go command does not validate those toolchains.
-- Before desktop integration: package identity/integrity, complete license notices, supported OS/library baselines, controlled dependency updates, automatic installation/repair/removal and durable job diagnostics. Record provider/toolchain identity in build provenance and flash guidance; existing desktop fingerprints still use the Docker image identity, and prototype histories are separate.
+- Windows packages now compile actual firmware in CI; macOS remains deferred. Cross-compiling this Go command alone does not validate a host toolchain.
+- Before publication: complete license notices, supported OS/library baselines, clean-machine and hardware tests, retained/versioned hosted assets and controlled dependency updates. Embedded package identities, installation/repair/removal and desktop build/flash provenance are implemented in the managed phase.
 
-No settings UI, release packaging, updater behavior, project schema or version changes are part of this prototype.
+The managed phase adds a settings UI and stages unpublished native environment assets. It does not change the keyboard project schema, app version or updater behavior, and does not publish releases.

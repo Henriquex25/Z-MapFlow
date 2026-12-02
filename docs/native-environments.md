@@ -4,7 +4,7 @@ This is the managed-environment phase of the [native compiler experiment](native
 
 ## Desktop experiment
 
-Open **Settings → Application → Firmware compiler** and select **Integrated (experimental)**. This computer-local preference in `compilation.json` is separate from keyboard JSON exports. Linux/amd64 and Windows/amd64 packages cover the pinned current-ZMK nRF52840 profiles: Sofle v2 including its supported dongle controllers, Lily58 and wireless Silakka54. Sofle ZMK 0.3, wired RP2040/QMK, external plugin modules, macOS and other architectures are outside the current native package. There is no silent fallback to Docker.
+Open **Settings → Application → Firmware compiler** and select **Integrated (experimental)**. This computer-local preference in `compilation.json` is separate from keyboard JSON exports. Linux/amd64 and Windows/amd64 packages cover the pinned current-ZMK nRF52840 profiles: Sofle v2 including its supported dongle controllers, Lily58 and wireless Silakka54. Sofle ZMK 0.3, wired RP2040/QMK, external plugin modules, ZMK Studio/nanopb builds (their additional protocol-generation tools are not packaged yet), macOS and other architectures are outside the current native package. There is no silent fallback to Docker.
 
 The app embeds an allowlist in `internal/compilation/packages.json`, including catalog SHA-256, platform, board list, ZMK revision and toolchain identity. Neither projects nor a downloaded checksum can replace those pins. An installed environment is reused offline. It does not automatically track new ZMK releases.
 
@@ -29,7 +29,7 @@ Before distribution, retain the exact staged bytes, review notices/licensing and
 
 ## Package installation and reuse
 
-`internal/nativeenv` installs the three existing component archives from a catalog whose SHA-256 must be supplied by a trusted caller. It checks catalog compatibility, descriptor hashes, provenance identity, archive hashes and declared sizes before publishing an environment. Production integration must provide embedded pins or an authenticated signed catalog; downloading a checksum from the same untrusted location would not establish authenticity. HTTPS is required. Literal loopback HTTP is an explicit developer-test option only, including on redirects.
+`internal/nativeenv` installs the three existing component archives from a catalog whose SHA-256 must be supplied by a trusted caller. It checks catalog compatibility, descriptor hashes, provenance identity, archive hashes and declared sizes before publishing an environment. The desktop supplies embedded pins; standalone callers must establish their own trusted pin. A checksum from the same untrusted location does not establish authenticity. HTTPS is required. Literal loopback HTTP is an explicit developer-test option only, including on redirects.
 
 An interrupted download retains a partial archive and can resume with HTTP Range. A server that ignores Range restarts the download rather than appending a duplicate full response. Failed/incomplete installs never publish a profile. Successfully installed components are retained and shared by content ID across profiles; a failed upgrade leaves an existing working profile intact. Completed compressed archives are deleted after extraction. There is no automatic adoption of a new ZMK version.
 
@@ -92,11 +92,11 @@ After installation, stop the server: both repeated `install` and compilation use
 ./native-env-prototype remove --root /path/without-spaces/environments --id CATALOG_SHA256
 ```
 
-Every managed build writes `native-environment.json` beside its snapshot/logs, identifying the catalog, platform, ZMK revision, toolchain identity and full component hashes. `native-workspace.json` records actual compiler inputs/cache and whether an alternate temporary workspace was needed. Effective target configurations are preserved under `native-configs/`, including before temporary workspace cleanup. Desktop histories/flash fingerprints still use the existing Docker identity; migrating them is required before exposing a native provider preference in the GUI.
+Every managed build writes `native-environment.json` beside its snapshot/logs, identifying the catalog, platform, ZMK revision, toolchain identity and full component hashes. `native-workspace.json` records actual compiler inputs/cache and whether an alternate temporary workspace was needed. Effective target configurations are preserved under `native-configs/`, including before temporary workspace cleanup. Desktop results also record this provenance in their environment field and include the managed catalog in flash fingerprints, while preserving legacy Docker hashes.
 
 ## Installed and portable use
 
-The caller selects the store location. A future installed application can choose its per-user data directory; a portable edition can keep an OS-specific store beside its executable. Moving the store on the same supported OS/architecture retains immutable components and selects a new workspace for runtime relocation. No tools need to be downloaded again. Old workspace copies can be cleared with `ClearCache`.
+The desktop uses its per-user application data directory. Standalone callers select the store location and can keep an OS-specific store beside a portable executable. Moving the store on the same supported OS/architecture retains immutable components and selects a new workspace for runtime relocation. No tools need to be downloaded again. Old workspace copies can be cleared with `ClearCache`.
 
 The managed provider accepts storage/project paths with spaces, Unicode and punctuation. Compatible paths retain their persistent cache. Other paths automatically use a private, physically compatible temporary workspace: SDK/sources are materialized as hardlinks where safe, with copies as a fallback across filesystems. Git metadata and Windows read-only files are copied to protect the installed originals. The runtime template is always copied before relocation. No symlink aliases, drive mappings, administrator requests or global tool installation are used to hide an incompatible physical path.
 
@@ -107,6 +107,8 @@ Owner-bound journals and separate OS leases protect external workspaces. After a
 ## Validation
 
 The Go tests cover offline reuse, component sharing across versions, failed-upgrade preservation, hash corruption/targeted repair, resumed/cancelled downloads, metadata/board/platform rejection, unsafe archives, cache cleanup, portable moves, cross-process leases and crash cleanup. The Windows workflow runs native manager tests, assembles/downloads real Windows components and compiles using private developer tools.
+
+Desktop coverage adds local preference persistence, unsupported profiles, unpublished package restrictions, prepared-folder install/repair/removal, cancellation before saving a revision, environment provenance, legacy history compatibility and advice after compiler changes. UI tests cover byte progress, cancellation, confirmation, partial-install cleanup and native dialog language ordering. A real Linux desktop API test installed a prepared folder and generated two Lily58 UF2s: 215.82 s compilation, 302.04 s including the local install. This does not measure an Internet download. Chromium checks in English/Portuguese at 1440/900px found no horizontal overflow. Windows desktop API and full app CI are retained on the draft PR; hardware and clean end-user machines remain separate tests.
 
 For a real package lifecycle test:
 

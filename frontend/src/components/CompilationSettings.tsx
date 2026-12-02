@@ -11,6 +11,7 @@ export function CompilationSettings() {
   const project = useKeyboardStore((s) => s.project);
   const [state, setState] = useState<CompilationState | null>(null);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [pending, setPending] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
   useEffect(() => {
@@ -22,15 +23,19 @@ export function CompilationSettings() {
       polling = true;
       try {
         const next = await api.compilationStatus(p);
-        if (alive) setState(next);
+        if (alive) {
+          setState(next);
+          setLoadError("");
+        }
       } catch (e) {
-        if (alive) setError(String(e));
+        if (alive) setLoadError(String(e));
       } finally {
         polling = false;
       }
     };
     setState(null);
     setError("");
+    setLoadError("");
     void poll();
     const timer = setInterval(poll, 750);
     return () => {
@@ -134,14 +139,16 @@ export function CompilationSettings() {
             </button>
             <button
               className="btn"
-              disabled={busy || !installed}
+              disabled={
+                busy || (!installed && !state.store.cacheBytes && !state.store.pendingWorkspaces)
+              }
               onClick={() => setConfirm("clear-cache")}
             >
               {tr("Clear build cache")}
             </button>
             <button
               className="btn danger"
-              disabled={busy || !installed}
+              disabled={busy || (!installed && !state.store.components?.length)}
               onClick={() => setConfirm("remove")}
             >
               {tr("Remove compiler")}
@@ -181,13 +188,15 @@ export function CompilationSettings() {
               {formatBytes(progress.bytes)} / {formatBytes(progress.total)}
             </span>
           )}
-          <button
-            className="btn ml-3"
-            disabled={pending}
-            onClick={() => void run(() => api.cancelEnvironmentAction())}
-          >
-            {tr("Cancel")}
-          </button>
+          {state.operation.action !== "remove" && state.operation.action !== "clear-cache" && (
+            <button
+              className="btn ml-3"
+              disabled={pending}
+              onClick={() => void run(() => api.cancelEnvironmentAction())}
+            >
+              {tr("Cancel")}
+            </button>
+          )}
         </div>
       )}
       {state?.operation.status === "success" && (
@@ -200,9 +209,9 @@ export function CompilationSettings() {
           {localizeMessage(state.operation.error)}
         </p>
       )}
-      {error && (
+      {(error || loadError) && (
         <p className="text-rose-300 mt-3" role="alert">
-          {localizeMessage(error)}
+          {localizeMessage(error || loadError)}
         </p>
       )}
       {confirm && (
@@ -212,6 +221,12 @@ export function CompilationSettings() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="compiler-confirm-title"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                setConfirm(null);
+              }
+            }}
           >
             <h3 id="compiler-confirm-title">
               {tr(confirm === "remove" ? "Remove compiler?" : "Clear build cache?")}

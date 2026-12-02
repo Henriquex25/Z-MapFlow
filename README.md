@@ -65,7 +65,7 @@ At startup, the app checks public stable GitHub releases. You can defer an updat
 
 ### Docker for firmware builds
 
-**Docker must be installed and running to compile keyboard firmware.** Install [Docker Engine or Docker Desktop](https://docs.docker.com/get-started/get-docker/) and start it before using **Build** or **Save and build**. The app needs access to the Docker daemon; Docker Desktop's active CLI context must be available to it.
+**The default build method requires Docker installed and running.** Install [Docker Engine or Docker Desktop](https://docs.docker.com/get-started/get-docker/) and start it before using **Build** or **Save and build**. The app needs access to the Docker daemon; Docker Desktop's active CLI context must be available to it.
 
 Editing and saving layouts, and importing/exporting keymaps, work without Docker. See the [firmware build guide](https://henriquex25.github.io/Z-MapFlow/guide/firmware).
 

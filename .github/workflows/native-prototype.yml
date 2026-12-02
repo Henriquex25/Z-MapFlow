@@ -1,6 +1,11 @@
 name: Native firmware prototype
 on:
   workflow_dispatch:
+    inputs:
+      native:
+        description: Run the full native package/build smoke (app checks always run)
+        type: boolean
+        default: true
   pull_request:
     paths:
       - '.github/workflows/native-prototype.yml'
@@ -18,7 +23,11 @@ concurrency:
   group: native-prototype-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  application-checks:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/ci.yml
   windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.native
     name: Windows / private nRF52840 firmware toolchain
     runs-on: windows-2022
     timeout-minutes: 45

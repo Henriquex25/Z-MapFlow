@@ -14,7 +14,7 @@ A exportação `.keymap` inclui `.conf`, `build.yaml`, headers e arquivos auxili
 
 ## Flags e transportes
 
-Em **Configurações → Aplicativo → Compilador do firmware**, escolha Docker (padrão) ou **Integrado (experimental)** para este computador. A compilação integrada está em desenvolvimento para os perfis nRF52840 compatíveis de Linux/Windows; os pacotes públicos ainda não foram publicados. O teste exige uma pasta de pacotes preparados correspondente ao catálogo fixado no app. Consulte o [experimento de ambientes](../../native-environments) para instalação, gerenciamento de espaço e limitações atuais. Essa preferência não altera o JSON exportado do teclado.
+Em **Configurações → Aplicativo → Compilador do firmware**, escolha Docker (padrão) ou **Integrado (experimental)** para este computador. A compilação integrada está em desenvolvimento para os perfis nRF52840 compatíveis de Linux/Windows; os pacotes públicos ainda não foram publicados. O teste exige uma pasta de pacotes preparados correspondente ao catálogo fixado no app. Consulte o [experimento de ambientes](../../native-environments) para instalação, gerenciamento de espaço e limitações atuais. Essa preferência não altera o JSON exportado do teclado. Com estes pacotes iniciais, compilações com ZMK Studio/nanopb ou módulos externos ainda precisam de Docker.
 
 Na aba **Configurações**, ajuste as opções disponíveis e as flags Kconfig adicionais, por exemplo `CONFIG_ZMK_STUDIO=y`. O preset Studio USB configura o alvo central e o snippet necessário; revise a compatibilidade da sua controladora.
 

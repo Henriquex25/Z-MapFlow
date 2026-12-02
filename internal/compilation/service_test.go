@@ -136,6 +136,13 @@ func TestPreparedInstallOfflineReuseVerificationRepairRemovalAndPreferences(t *t
 	if len(s.State(p, plugin).Store.Components) != 0 {
 		t.Fatal("unused tools retained")
 	}
+	// Publishing the same pin enables HTTPS repair/reinstall even if the old
+	// offline test folder association is no longer available.
+	s.Packages[0].Published = true
+	s.Environment.Client = LocalClient(dir+"-moved", s.Packages[0].Source.URL)
+	if err := s.Run(context.Background(), "install", "", p, plugin); err != nil {
+		t.Fatal("published source was shadowed by a stale prepared folder", err)
+	}
 	if err := s.Select("docker", p, plugin); err != nil {
 		t.Fatal(err)
 	}
@@ -151,6 +158,10 @@ func TestUnsupportedEnvironmentAndCancelledPreparationPreservePreferences(t *tes
 	changed.Modules = []models.Module{{Name: "unsupported", URL: "https://example.invalid/module", Revision: "v1"}}
 	if err := s.Select("native", p, changed); err == nil {
 		t.Fatal("unsupported revision accepted")
+	}
+	s.Begin("install")
+	if err := s.Run(context.Background(), "install", dir, p, changed); err == nil || s.State(p, plugin).Operation.Status == "running" {
+		t.Fatal("unsupported request left a running operation", err)
 	}
 	if s.State(p, plugin).Provider != "docker" {
 		t.Fatal("failed selection changed preference")

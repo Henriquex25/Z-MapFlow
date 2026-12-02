@@ -17,7 +17,7 @@
     "unpackedBytes": 1655494086
   },
   {
-    "id": "ab428abfdbb8b64de8c97971ca477a8605a2a75c0fe46370c885ebf7130b5411",
+    "id": "1115ee206e82900f7cd22eef7875798767a7e5222f0797b8878f85afa4d0bdb5",
     "platform": "windows/amd64",
     "zmkRevision": "4dd95d7840eb3d5a3f59bb29fbf1ab054715ef85",
     "boards": [
@@ -28,9 +28,9 @@
     "published": false,
     "source": {
       "url": "https://github.com/Henriquex25/Z-MapFlow/releases/download/native-env-2026-12-02/native-windows-amd64-catalog.json",
-      "sha256": "ab428abfdbb8b64de8c97971ca477a8605a2a75c0fe46370c885ebf7130b5411"
+      "sha256": "1115ee206e82900f7cd22eef7875798767a7e5222f0797b8878f85afa4d0bdb5"
     },
-    "downloadBytes": 774691090,
+    "downloadBytes": 774696862,
     "unpackedBytes": 1942517903
   }
 ]

@@ -176,7 +176,7 @@ func (s *Service) Provider(p models.Project, plugin models.Plugin) (firmware.Pro
 	}
 	manager := *s.Environment
 	local := s.prefs.LocalDirectories[pack.ID]
-	if local != "" {
+	if local != "" && !pack.Published {
 		manager.Client = LocalClient(local, pack.Source.URL)
 	}
 	lease, installedErr := manager.Acquire(pack.ID, req)
@@ -205,7 +205,9 @@ func (s *Service) Run(ctx context.Context, action, local string, p models.Projec
 	}
 	s.operation = Operation{Action: action, Status: "running"}
 	manager := *s.Environment
-	if local == "" {
+	// Published downloads must not be trapped by a prepared folder that was
+	// moved/deleted after testing. An explicitly chosen folder still wins.
+	if local == "" && !pack.Published {
 		local = s.prefs.LocalDirectories[pack.ID]
 	}
 	if local != "" {

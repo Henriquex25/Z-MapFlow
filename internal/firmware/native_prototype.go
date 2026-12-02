@@ -252,10 +252,44 @@ func nativeProjectModules(p models.Project, plugin models.Plugin) error {
 	if len(plugin.Modules) != 0 {
 		return fmt.Errorf("external plugin modules need native packaging support")
 	}
+	// These initial runtimes intentionally contain only the tools exercised by
+	// the prototype. Studio's nanopb generator additionally needs protobuf/protoc.
+	flags := map[string]string{}
+	for _, config := range []string{plugin.Config, p.ExtraConfig} {
+		for _, line := range strings.Split(config, "\n") {
+			if match := configUnset.FindStringSubmatch(line); len(match) > 1 {
+				flags[match[1]] = "n"
+				continue
+			}
+			if configAssignment.MatchString(line) {
+				name, value, _ := strings.Cut(line, "=")
+				value, _, _ = strings.Cut(value, "#")
+				flags[strings.TrimSpace(name)] = strings.TrimSpace(value)
+			}
+		}
+	}
+	protocolTools := func(name, value string) bool {
+		if name != "CONFIG_ZMK_STUDIO" && name != "CONFIG_ZMK_STUDIO_RPC" && name != "CONFIG_NANOPB" {
+			return false
+		}
+		switch strings.ToLower(strings.TrimSpace(value)) {
+		case "y", "m", "1", "on", "true":
+			return true
+		}
+		return false
+	}
+	for name, value := range flags {
+		if protocolTools(name, value) {
+			return fmt.Errorf("The integrated compiler does not yet support ZMK Studio or nanopb builds. Use Docker.")
+		}
+	}
 	for _, settings := range p.BuildTargets {
 		for _, arg := range settings.CMakeArgs {
-			name, _, _ := strings.Cut(strings.TrimPrefix(arg, "-D"), "=")
+			name, value, _ := strings.Cut(strings.TrimPrefix(arg, "-D"), "=")
 			name, _, _ = strings.Cut(name, ":")
+			if protocolTools(name, value) {
+				return fmt.Errorf("The integrated compiler does not yet support ZMK Studio or nanopb builds. Use Docker.")
+			}
 			if name == "ZMK_EXTRA_MODULES" {
 				return fmt.Errorf("native prototype only supports the generated support module; external module paths need packaging support")
 			}

@@ -1122,5 +1122,6 @@
   "Invalid environment action": "Operação do ambiente inválida",
   "Native build environment does not match its pinned identity": "O ambiente de compilação integrado não corresponde à identidade fixada",
   "external plugin modules need native packaging support": "Módulos externos do plugin precisam de suporte no empacotamento integrado",
-  "native prototype only supports the generated support module; external module paths need packaging support": "O protótipo integrado aceita apenas o módulo gerado pelo aplicativo; módulos externos precisam de suporte no empacotamento"
+  "native prototype only supports the generated support module; external module paths need packaging support": "O protótipo integrado aceita apenas o módulo gerado pelo aplicativo; módulos externos precisam de suporte no empacotamento",
+  "The integrated compiler does not yet support ZMK Studio or nanopb builds. Use Docker.": "O compilador integrado ainda não oferece suporte a compilações com ZMK Studio ou nanopb. Use Docker."
 }

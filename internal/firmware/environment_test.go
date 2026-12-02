@@ -115,3 +115,23 @@ func TestNativeKeyOnlyAdviceAndToolchainChanges(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeRejectsStudioBeforeDownloadingUnpreparedProtocolTools(t *testing.T) {
+	r, p := fixture(t)
+	d, _ := r.Get(p.PluginID)
+	plugin := d.Descriptor()
+	for _, config := range []string{"CONFIG_ZMK_STUDIO=y", "CONFIG_ZMK_STUDIO_RPC=y", "CONFIG_NANOPB=y"} {
+		p.ExtraConfig = config
+		if _, err := NativeRequirement(p, BuildProfile(p, plugin)); err == nil || !strings.Contains(err.Error(), "Use Docker") {
+			t.Fatal(config, err)
+		}
+	}
+	p.ExtraConfig = "# CONFIG_ZMK_STUDIO=y\nCONFIG_ZMK_STUDIO=n"
+	if _, err := NativeRequirement(p, BuildProfile(p, plugin)); err != nil {
+		t.Fatal("disabled/commented Studio blocked native compilation", err)
+	}
+	p.BuildTargets = []models.BuildTarget{{TargetID: "left", CMakeArgs: []string{"-DCONFIG_ZMK_STUDIO:BOOL=ON"}}}
+	if _, err := NativeRequirement(p, BuildProfile(p, plugin)); err == nil {
+		t.Fatal("target Studio enabled an unsupported protocol generator")
+	}
+}

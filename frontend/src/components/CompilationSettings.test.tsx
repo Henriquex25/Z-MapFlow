@@ -142,3 +142,48 @@ it("keeps Docker available when the selected keyboard has no native package", as
   expect(screen.getByRole("option", { name: "Integrated (experimental)" })).toBeDisabled();
   expect(screen.getByRole("combobox", { name: "Build method" })).toBeEnabled();
 });
+
+it("can clean up a cancelled partial installation without requiring a completed profile", async () => {
+  state.provider = "native";
+  state.store.cacheBytes = 50 * (1 << 20);
+  state.store.components = [
+    {
+      id: "runtime",
+      kind: "runtime",
+      references: [],
+      unpackedBytes: 400 * (1 << 20),
+      state: "unreferenced",
+    },
+  ];
+  render(<CompilationSettings />);
+  await screen.findByText("Compiler not installed");
+  expect(screen.getByRole("button", { name: "Verify compiler" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Remove compiler" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Clear build cache" }));
+  const dialog = screen.getByRole("dialog");
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(api.environmentAction).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Clear build cache" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "Clear build cache" }),
+  );
+  await waitFor(() =>
+    expect(api.environmentAction).toHaveBeenCalledWith(
+      "clear-cache",
+      useKeyboardStore.getState().project,
+      false,
+    ),
+  );
+});
+
+it("recovers from a temporary status failure without keeping a stale error", async () => {
+  vi.mocked(api.compilationStatus).mockRejectedValueOnce(new Error("Offline"));
+  render(<CompilationSettings />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Offline");
+  await waitFor(
+    () => expect(screen.getByRole("combobox", { name: "Build method" })).toBeEnabled(),
+    { timeout: 2000 },
+  );
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
