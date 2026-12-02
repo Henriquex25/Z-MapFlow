@@ -103,9 +103,16 @@ def main():
         command([git, "init", "-q", dest], source_env)
         command([git, "-C", dest, "config", "core.longpaths", "true"], source_env)
         command([git, "-C", dest, "config", "core.autocrlf", "false"], source_env)
+        # ZMK's '* text=auto' otherwise uses core.eol=native on Windows even
+        # with autocrlf=false. Keep checked-in source hashes identical to Linux.
+        command([git, "-C", dest, "config", "core.eol", "lf"], source_env)
         command([git, "-C", dest, "remote", "add", "origin", project["url"]], source_env)
         command([git, "-C", dest, "fetch", "--depth=1", "origin", project["revision"]], source_env)
         command([git, "-C", dest, "checkout", "--detach", "FETCH_HEAD"], source_env)
+    central = Path("app/src/split/bluetooth/central.c")
+    canonical = subprocess.check_output([git, "-C", sources / "zmk", "show", "HEAD:" + central.as_posix()], env=source_env)
+    if (sources / "zmk" / central).read_bytes() != canonical:
+        raise RuntimeError("Windows checkout changed canonical ZMK source bytes")
     (provenance / "west-frozen.yml").write_text(json.dumps(profile, indent=2) + "\n")
     (provenance / "downloads.json").write_text(json.dumps({"micromamba": MAMBA_SHA, "sdk": SDK_FILES, "dtc": {"url": DTC_URL, "sha256": DTC_SHA}}, indent=2) + "\n")
     write_manifest(base, platform_name="windows/amd64")
