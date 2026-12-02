@@ -8,6 +8,8 @@ Inicie o Docker e salve seu projeto. **Salvar e compilar** executa o fluxo compl
 
 Acompanhe a etapa e os logs no painel inferior. É possível editar enquanto uma compilação roda: o build continua associado à revisão original.
 
+As versões em desenvolvimento também oferecem **Configurações → Aplicativo → Compilador do firmware → Integrado (experimental)** para perfis nRF52840 compatíveis de Linux/Windows. Os pacotes ainda não foram publicados: o teste usa uma pasta de pacotes preparados correspondente ao catálogo do app. Consulte o [experimento de ambientes](../../native-environments). O histórico e o guia de flash identificam o compilador; trocar o ambiente pode recomendar atualizar todos os dispositivos, mas não exige por si só uma limpeza de pareamento.
+
 ## Exportação
 
 Após sucesso, use **Exportar firmware** e escolha uma pasta. Um toast confirma a exportação concluída e informa o destino. Cancelar o seletor não exibe sucesso.

@@ -11,14 +11,37 @@ import (
 	"z-mapflow/internal/storage"
 )
 
-// ManagedNativePrototypeProvider is opt-in in the developer CLI only. Desktop
-// builds still use Docker; their history/flash fingerprints are not migrated.
+// ManagedNativePrototypeProvider is the opt-in experimental integrated compiler.
 type ManagedNativePrototypeProvider struct {
 	Environment *nativeenv.Manager
 	Source      nativeenv.Source
+	ToolchainID string
 }
 
 func (n ManagedNativePrototypeProvider) Run(ctx context.Context, dir string, p models.Project, plugin models.Plugin, log func(string)) error {
+	return n.RunProgress(ctx, dir, p, plugin, log, func(nativeenv.Progress) {})
+}
+
+func (n ManagedNativePrototypeProvider) BuildEnvironment(plugin models.Plugin) Environment {
+	return Environment{Provider: "native", CatalogID: n.Source.SHA256, ZMKRevision: plugin.ZMKRevision, ToolchainID: n.ToolchainID}
+}
+
+func NativeRequirement(p models.Project, plugin models.Plugin) (nativeenv.Requirement, error) {
+	req := nativeenv.Requirement{Platform: nativeenv.HostPlatform(), ZMKRevision: plugin.ZMKRevision}
+	if err := nativeProjectModules(p, plugin); err != nil {
+		return req, err
+	}
+	variant, err := project.Variant(p, plugin)
+	if err != nil {
+		return req, err
+	}
+	for _, target := range variant.Targets {
+		req.Boards = append(req.Boards, target.Board)
+	}
+	return req, nil
+}
+
+func (n ManagedNativePrototypeProvider) RunProgress(ctx context.Context, dir string, p models.Project, plugin models.Plugin, log func(string), report func(nativeenv.Progress)) error {
 	if n.Environment == nil {
 		return fmt.Errorf("native environment manager is required")
 	}
@@ -37,19 +60,13 @@ func (n ManagedNativePrototypeProvider) Run(ctx context.Context, dir string, p m
 	if relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return fmt.Errorf("build snapshots must be outside the managed environment store")
 	}
-	if err := nativeProjectModules(p, plugin); err != nil {
-		return err
-	}
-	variant, err := project.Variant(p, plugin)
+	req, err := NativeRequirement(p, plugin)
 	if err != nil {
 		return err
 	}
-	req := nativeenv.Requirement{Platform: nativeenv.HostPlatform(), ZMKRevision: plugin.ZMKRevision}
-	for _, target := range variant.Targets {
-		req.Boards = append(req.Boards, target.Board)
-	}
 	stage := ""
 	_, err = n.Environment.Install(ctx, n.Source, req, false, func(progress nativeenv.Progress) {
+		report(progress)
 		current := progress.Stage + ":" + progress.Component
 		if current != stage {
 			log("ZMAPFLOW_STAGE:environment_" + progress.Stage)
@@ -70,14 +87,15 @@ func (n ManagedNativePrototypeProvider) Run(ctx context.Context, dir string, p m
 		}
 	}()
 	paths, err := lease.PrepareCompilerPaths(ctx, func(p nativeenv.Progress) {
+		report(p)
 		log("ZMAPFLOW_STAGE:environment_workspace")
 		log("Preparing compatible compiler paths: " + p.Component)
 	})
 	if err != nil {
 		return err
 	}
-	// Record the exact environment independently of the desktop's current Docker
-	// fingerprints. This file stays with the private experiment's build snapshot.
+	// Keep exact provenance beside the firmware snapshot, including after removal
+	// of the installed compiler or relocation of its working cache.
 	if err := storage.AtomicJSON(filepath.Join(dir, "native-environment.json"), lease.Installed); err != nil {
 		return err
 	}

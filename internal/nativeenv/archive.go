@@ -189,7 +189,14 @@ func componentReady(base string, c Component) error {
 		return err
 	}
 	var index componentIndex
-	if json.Unmarshal(data, &index) != nil || index.Component != c || !validHash(index.Inventory, 32) {
+	if json.Unmarshal(data, &index) != nil {
+		return fmt.Errorf("component %s installation record is invalid", c.Kind)
+	}
+	// Transport names may change when promoting the same content to release
+	// assets. Identity and inventory remain bound to the full content digest.
+	stored := index.Component
+	stored.Archive = c.Archive
+	if stored != c || !validHash(index.Inventory, 32) {
 		return fmt.Errorf("component %s installation record is invalid", c.Kind)
 	}
 	return nil

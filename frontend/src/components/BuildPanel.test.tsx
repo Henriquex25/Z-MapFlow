@@ -22,6 +22,41 @@ beforeEach(() => {
   vi.mocked(api.flash).mockResolvedValue({ status: "sent", detail: "" });
 });
 
+it("identifies integrated preparation, byte progress and the environment used by flash", async () => {
+  const { plugin, build } = dongleFixture();
+  const running = {
+    ...build,
+    status: "running",
+    stage: "environment_download",
+    environment: {
+      provider: "native",
+      zmkRevision: "revision",
+      catalogId: "catalog123",
+      toolchainId: "tools",
+    },
+    preparation: { stage: "download", component: "sdk", bytes: 50, total: 100 },
+  };
+  const props = { plugins: [plugin], currentRevision: build.revision, onError: vi.fn() };
+  const view = render(<BuildPanel {...props} build={running} />);
+  expect(screen.getByText("Downloading compiler packages")).toBeVisible();
+  expect(screen.getByRole("progressbar", { name: "Environment preparation" })).toHaveAttribute(
+    "value",
+    "50",
+  );
+  expect(screen.getByText(/Integrated \(experimental\)/)).toHaveAttribute(
+    "title",
+    expect.stringContaining("catalog123"),
+  );
+  view.rerender(
+    <BuildPanel
+      {...props}
+      build={{ ...running, status: "success", stage: "finished", preparation: undefined }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Flash firmware" }));
+  expect(within(screen.getByRole("dialog")).getByText(/Integrated \(experimental\)/)).toBeVisible();
+});
+
 it("keeps the opened flash wizard bound to its original build when another result arrives", async () => {
   const { plugin, build } = dongleFixture();
   const props = { build, plugins: [plugin], currentRevision: "saved", onError: vi.fn() };

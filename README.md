@@ -69,6 +69,8 @@ At startup, the app checks public stable GitHub releases. You can defer an updat
 
 Editing and saving layouts, and importing/exporting keymaps, work without Docker. See the [firmware build guide](https://henriquex25.github.io/Z-MapFlow/guide/firmware).
 
+**Development experiment:** the prototype branch adds an optional **Integrated (experimental)** compiler under Settings → Application for supported Linux/Windows nRF52840 profiles. Its packages are not publicly released; testing uses a prepared package folder with a catalog pinned by the app. Docker remains the default. See [managed native environments](docs/native-environments.md) for supported profiles, storage management and validation limits.
+
 ### Installation problems
 
 **Missing WebKitGTK 4.1 dependency**

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FlashModal } from "./FlashModal";
 import type { Build, Plugin } from "../types/keyboard";
 import { api } from "../services/api";
+import { BuildEnvironment, buildMethod } from "./BuildEnvironment";
+import { preparationLabel, formatBytes } from "../utils/compiler";
 
 const statusLabels: Record<string, string> = {
   running: "Building",
@@ -97,12 +99,16 @@ export function BuildPanel({
         {shown && (
           <>
             <span className="hint">
-              {stageLabels[shown.stage]
-                ? tr(stageLabels[shown.stage])
-                : buildingTarget
-                  ? tr("Building {0}", tr(buildingTarget.name))
-                  : tr(shown.stage)}
+              {shown.environment?.provider.startsWith("native") &&
+              (shown.stage === "preparing" || shown.stage.startsWith("environment_"))
+                ? preparationLabel(shown.preparation?.stage ?? "")
+                : stageLabels[shown.stage]
+                  ? tr(stageLabels[shown.stage])
+                  : buildingTarget
+                    ? tr("Building {0}", tr(buildingTarget.name))
+                    : tr(shown.stage)}
             </span>
+            <BuildEnvironment build={shown} />
             <span className="badge">
               {tr("Revision")} {shown.revision.slice(0, 8)}
             </span>
@@ -144,6 +150,23 @@ export function BuildPanel({
           )}
         </div>
       </div>
+      {shown?.status === "running" &&
+        shown.preparation &&
+        shown.stage.startsWith("environment_") && (
+          <div role="status" className="mt-3">
+            <progress
+              aria-label={tr("Environment preparation")}
+              {...(shown.preparation.total > 0
+                ? { value: shown.preparation.bytes, max: shown.preparation.total }
+                : {})}
+            />
+            <span className="hint ml-2">
+              {shown.preparation.component}
+              {shown.preparation.total > 0 &&
+                ` · ${formatBytes(shown.preparation.bytes)} / ${formatBytes(shown.preparation.total)}`}
+            </span>
+          </div>
+        )}
       {shown?.error && (
         <p className="text-sm text-rose-300 mt-2" role="alert">
           {localizeMessage(shown.error)}
@@ -167,6 +190,8 @@ export function BuildPanel({
             >
               {new Date(b.startedAt).toLocaleString(locale)} ·{" "}
               {tr(statusLabels[b.status] ?? b.status)} · {b.revision.slice(0, 8)}
+              {" · "}
+              {buildMethod(b)}
             </button>
           ))}
           {!history.length && <span className="hint">{tr("No previous builds.")}</span>}

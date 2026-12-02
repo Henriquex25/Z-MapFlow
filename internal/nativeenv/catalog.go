@@ -31,9 +31,10 @@ type Component struct {
 }
 
 type Descriptor struct {
-	Path   string `json:"path"`
-	SHA256 string `json:"sha256"`
-	Bytes  int64  `json:"bytes"`
+	Path     string `json:"path"`
+	Download string `json:"download,omitempty"`
+	SHA256   string `json:"sha256"`
+	Bytes    int64  `json:"bytes"`
 }
 
 type Catalog struct {
@@ -94,7 +95,7 @@ func parseCatalog(data []byte, pin string, req Requirement) (Catalog, error) {
 	}
 	kinds := map[string]bool{}
 	for _, c := range catalog.Components {
-		if (c.Kind != "runtime" && c.Kind != "sdk" && c.Kind != "sources") || kinds[c.Kind] || !validHash(c.SHA256, 32) || c.ID != c.Kind+"-"+c.SHA256[:16] || c.Archive != c.Kind+".tar.gz" || c.DownloadBytes <= 0 || c.DownloadBytes > 16<<30 || c.UnpackedBytes <= 0 || c.UnpackedBytes > 32<<30 {
+		if (c.Kind != "runtime" && c.Kind != "sdk" && c.Kind != "sources") || kinds[c.Kind] || !validHash(c.SHA256, 32) || c.ID != c.Kind+"-"+c.SHA256[:16] || !safePath(c.Archive) || strings.Contains(c.Archive, "/") || !strings.HasSuffix(c.Archive, ".tar.gz") || c.DownloadBytes <= 0 || c.DownloadBytes > 16<<30 || c.UnpackedBytes <= 0 || c.UnpackedBytes > 32<<30 {
 			return catalog, fmt.Errorf("invalid or duplicate component %q", c.Kind)
 		}
 		kinds[c.Kind] = true
@@ -102,6 +103,9 @@ func parseCatalog(data []byte, pin string, req Requirement) (Catalog, error) {
 	files := map[string]bool{}
 	var total int64
 	for _, f := range catalog.DescriptorFiles {
+		if f.Download != "" && (!safePath(f.Download) || strings.Contains(f.Download, "/")) {
+			return catalog, fmt.Errorf("invalid descriptor download name")
+		}
 		if !safePath(f.Path) || (f.Path != "bundle.json" && (!strings.HasPrefix(f.Path, "provenance/") || strings.Count(f.Path, "/") != 1)) || files[strings.ToLower(f.Path)] || !validHash(f.SHA256, 32) || f.Bytes <= 0 || f.Bytes > 1<<20 {
 			return catalog, fmt.Errorf("invalid descriptor %q", f.Path)
 		}

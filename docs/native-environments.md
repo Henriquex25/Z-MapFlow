@@ -1,6 +1,31 @@
 # Managed native environment prototype
 
-This is the backend/CLI phase of the [native compiler experiment](native-build-prototype.md). Docker remains the desktop default. No GUI preference, first-launch download flow, public package hosting, release or hardware flash is added here.
+This is the managed-environment phase of the [native compiler experiment](native-build-prototype.md), now connected to the experimental desktop UI. Docker remains the default. Public packages, a release and hardware validation remain pending.
+
+## Desktop experiment
+
+Open **Settings → Application → Firmware compiler** and select **Integrated (experimental)**. This computer-local preference in `compilation.json` is separate from keyboard JSON exports. Linux/amd64 and Windows/amd64 packages cover the pinned current-ZMK nRF52840 profiles: Sofle v2 including its supported dongle controllers, Lily58 and wireless Silakka54. Sofle ZMK 0.3, wired RP2040/QMK, external plugin modules, macOS and other architectures are outside the current native package. There is no silent fallback to Docker.
+
+The app embeds an allowlist in `internal/compilation/packages.json`, including catalog SHA-256, platform, board list, ZMK revision and toolchain identity. Neither projects nor a downloaded checksum can replace those pins. An installed environment is reused offline. It does not automatically track new ZMK releases.
+
+**The package entries are unpublished.** Choose **Install from prepared folder** and select a maintainer-prepared distribution directory matching the embedded pin. The app validates it through the same hash/inventory path as HTTPS, without starting a local server. Arbitrary catalogs, URLs, checksums and SDK paths are not exposed as product settings. The folder is needed for repair/reinstallation while packages remain unpublished; installed builds do not need it. Windows CI stages full experimental packages as a temporary artifact; their generated entry must be reviewed/pinned before manual use in a regular app build. CI's desktop API test explicitly injects that run's entry into its isolated test service, not into production preferences.
+
+For published entries, the first build asks before downloading and shows download and approximate installed sizes. Canceling that prompt happens before saving a new revision. Settings also offers an explicit preparation action. Preparation reports component bytes/stages and can be canceled; downloads resume on retry. Verification, repair, cache cleanup and removal share the operation guard with builds, flash and updates. Destructive storage actions require confirmation. Pending temporary-workspace cleanup remains visible.
+
+Tools persist under the app data directory's `native-environments/`; caches are reported separately. Sizes describe logical file contents, not filesystem allocation. Clearing the cache keeps tools; removing an environment collects only unreferenced components. Projects, build snapshots and firmware history live outside that store and are preserved. Moving a portable store recreates compatible working paths; copying an executable alone does not copy its user-data environment, and uninstalling a package does not guarantee removal of user data.
+
+Build history and the flash wizard identify Docker versus the integrated environment. Exact native component hashes remain in snapshot metadata and `native-environment.json`. Existing Docker fingerprints are preserved. Switching provider/catalog conservatively recommends updating all destination devices; key-only edits within one environment retain central-only advice. Compiler changes alone never trigger Bluetooth pairing resets: topology tracking remains independent. Old builds without environment metadata remain readable and are labeled Docker with an unavailable-details tooltip.
+
+## Stage distribution assets without publishing
+
+```sh
+python3 scripts/native_distribution.py PREPARED_COMPONENTS NEW_OUTPUT_DIRECTORY \
+  --tag native-env-2026-12-02
+```
+
+This verifies input hashes/sizes, stages flat platform-specific asset names, preserves provenance, and writes a catalog plus `registry-entry.json` with `published: false`. Component content identity is independent of its transport filename, so promoting identical archives does not duplicate tools. The metadata-only option is explicitly non-installable. The script and CI never create releases or upload release assets.
+
+Before distribution, retain the exact staged bytes, review notices/licensing and provenance, review and embed its catalog pin, validate clean Windows/Linux installations and obtain hardware feedback. Producer archives are not promised byte-reproducible across runs; never silently replace bytes under an existing reviewed pin. Publish environments as a separate **prerelease**, so they do not become the latest app update. Mark an embedded entry published only after its assets are available and validated. Staging does not authorize publication.
 
 ## Package installation and reuse
 

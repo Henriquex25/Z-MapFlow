@@ -17,6 +17,7 @@ import (
 	"z-mapflow/internal/devices"
 	"z-mapflow/internal/hostcmd"
 	"z-mapflow/internal/models"
+	"z-mapflow/internal/nativeenv"
 	"z-mapflow/internal/project"
 	"z-mapflow/internal/storage"
 )
@@ -28,18 +29,20 @@ type Artifact struct {
 	SHA256   string `json:"sha256"`
 }
 type Build struct {
-	Fingerprints map[string]string `json:"fingerprints,omitempty"`
-	ID           string            `json:"id"`
-	Revision     string            `json:"revision"`
-	PluginID     string            `json:"pluginId"`
-	VariantID    string            `json:"variantId"`
-	Status       string            `json:"status"`
-	Stage        string            `json:"stage"`
-	StartedAt    string            `json:"startedAt"`
-	FinishedAt   string            `json:"finishedAt"`
-	Error        string            `json:"error"`
-	Logs         []string          `json:"logs"`
-	Artifacts    []Artifact        `json:"artifacts"`
+	Environment  *Environment        `json:"environment,omitempty"`
+	Preparation  *nativeenv.Progress `json:"preparation,omitempty"`
+	Fingerprints map[string]string   `json:"fingerprints,omitempty"`
+	ID           string              `json:"id"`
+	Revision     string              `json:"revision"`
+	PluginID     string              `json:"pluginId"`
+	VariantID    string              `json:"variantId"`
+	Status       string              `json:"status"`
+	Stage        string              `json:"stage"`
+	StartedAt    string              `json:"startedAt"`
+	FinishedAt   string              `json:"finishedAt"`
+	Error        string              `json:"error"`
+	Logs         []string            `json:"logs"`
+	Artifacts    []Artifact          `json:"artifacts"`
 }
 
 // Provider allows a future GitHub Actions implementation without changing the editor.
@@ -175,6 +178,18 @@ func clone(b *Build) *Build {
 		return nil
 	}
 	c := *b
+	if b.Environment != nil {
+		env := *b.Environment
+		env.Components = map[string]string{}
+		for k, v := range b.Environment.Components {
+			env.Components[k] = v
+		}
+		c.Environment = &env
+	}
+	if b.Preparation != nil {
+		progress := *b.Preparation
+		c.Preparation = &progress
+	}
 	if b.Fingerprints != nil {
 		c.Fingerprints = map[string]string{}
 		for k, v := range b.Fingerprints {
@@ -212,6 +227,10 @@ func (m *Manager) Restore() error {
 	return nil
 }
 func (m *Manager) Start(parent context.Context, p models.Project) (*Build, error) {
+	return m.StartWithProvider(parent, p, m.Provider)
+}
+
+func (m *Manager) StartWithProvider(parent context.Context, p models.Project, provider Provider) (*Build, error) {
 	if p.Revision == "" {
 		return nil, fmt.Errorf("salve a configuração antes de compilar")
 	}
@@ -257,17 +276,17 @@ func (m *Manager) Start(parent context.Context, p models.Project) (*Build, error
 	}
 	d, _ := m.Registry.Get(p.PluginID)
 	profile := BuildProfile(p, d.Descriptor())
-	b := &Build{Fingerprints: Fingerprints(p, profile, files), ID: id, Revision: p.Revision, PluginID: p.PluginID, VariantID: p.VariantID, Status: "running", Stage: "preparing", StartedAt: time.Now().UTC().Format(time.RFC3339), Logs: []string{}, Artifacts: []Artifact{}}
+	if provider == nil {
+		provider = DockerProvider{}
+	}
+	environment := environmentFor(provider, profile)
+	b := &Build{Environment: &environment, Fingerprints: environmentFingerprints(Fingerprints(p, profile, files), environment), ID: id, Revision: p.Revision, PluginID: p.PluginID, VariantID: p.VariantID, Status: "running", Stage: "preparing", StartedAt: time.Now().UTC().Format(time.RFC3339), Logs: []string{}, Artifacts: []Artifact{}}
 	if err = storage.AtomicJSON(filepath.Join(m.Root, "last-build.json"), b); err != nil {
 		return nil, err
 	}
 	m.build = b
 	ctx, cancel := context.WithTimeout(parent, 45*time.Minute)
 	m.cancel = cancel
-	provider := m.Provider
-	if provider == nil {
-		provider = DockerProvider{}
-	}
 	done := make(chan struct{})
 	m.done = done
 	go func() { defer close(done); m.run(ctx, cancel, provider, p, profile, id, dir) }()
@@ -296,7 +315,18 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, provider P
 			m.build.Stage = strings.TrimPrefix(line, "ZMAPFLOW_STAGE:")
 		}
 	}
-	err := provider.Run(ctx, dir, p, plugin, log)
+	var err error
+	if reporter, ok := provider.(interface {
+		RunProgress(context.Context, string, models.Project, models.Plugin, func(string), func(nativeenv.Progress)) error
+	}); ok {
+		err = reporter.RunProgress(ctx, dir, p, plugin, log, func(progress nativeenv.Progress) { m.mu.Lock(); m.build.Preparation = &progress; m.mu.Unlock() })
+	} else {
+		err = provider.Run(ctx, dir, p, plugin, log)
+	}
+	environment, provenanceErr := readBuildEnvironment(dir, environmentFor(provider, plugin))
+	if err == nil {
+		err = provenanceErr
+	}
 	var artifacts []Artifact
 	if err == nil {
 		variant, _ := project.Variant(p, plugin)
@@ -322,6 +352,8 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, provider P
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	b := m.build
+	b.Environment = &environment
+	b.Preparation = nil
 	b.FinishedAt = time.Now().UTC().Format(time.RFC3339)
 	b.Stage = "finished"
 	b.Status = "success"

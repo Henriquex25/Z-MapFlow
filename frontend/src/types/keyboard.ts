@@ -1,4 +1,4 @@
-import type { models, firmware, flash } from "../../wailsjs/go/models";
+import type { models, firmware, flash, compilation } from "../../wailsjs/go/models";
 // Keep frontend data contracts derived from the generated Go models.
 type Data<T> = T extends (...args: never[]) => unknown
   ? never
@@ -20,6 +20,7 @@ export type Macro = Data<models.Macro>;
 export type Combo = Data<models.Combo>;
 export type Behavior = Data<models.Behavior>;
 export type Build = Data<firmware.Build>;
+export type CompilationState = Data<compilation.State>;
 export type Volume = Data<flash.Volume>;
 export type FlashPlan = Data<flash.FlashPlan>;
 export const uid = (prefix = "zm") => `${prefix}_${crypto.randomUUID().replaceAll("-", "")}`;

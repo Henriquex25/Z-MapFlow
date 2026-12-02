@@ -14,6 +14,8 @@ Exported `.keymap` bundles include the generated `.conf`, `build.yaml`, headers 
 
 ## Flags and transports
 
+**Settings → Application → Firmware compiler** selects Docker (default) or **Integrated (experimental)** for this computer. The integrated compiler is a development experiment for supported Linux/Windows nRF52840 profiles; public packages are not published yet. Testing requires a prepared package folder matching the app's embedded catalog. See the [environment experiment](../native-environments) for setup, storage controls and current limits. This preference does not change exported keyboard JSON.
+
 In **Settings**, configure available options and additional Kconfig flags such as `CONFIG_ZMK_STUDIO=y`. The Studio USB preset applies the required flags and snippet to the central target. Confirm controller compatibility.
 
 Snippets and CMake arguments belong to individual build targets. USB typing and Studio’s USB transport are separate features; select the options supported by your revision and hardware. See the [official ZMK documentation](https://zmk.dev/docs) for their dependencies.

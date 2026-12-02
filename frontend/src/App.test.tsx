@@ -8,6 +8,12 @@ import App from "./App";
 import { useKeyboardStore } from "./store/useKeyboardStore";
 vi.mock("./services/api", () => ({
   api: {
+    compilationStatus: vi.fn().mockResolvedValue({
+      provider: "docker",
+      busy: false,
+      store: { profiles: [], components: [], cacheBytes: 0 },
+      operation: { status: "", progress: {} },
+    }),
     load: vi.fn(),
     appInfo: vi.fn(),
     communityStatus: vi.fn().mockResolvedValue({ prompt: "" }),

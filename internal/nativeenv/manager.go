@@ -275,7 +275,11 @@ func (m *Manager) Install(ctx context.Context, source Source, req Requirement, r
 		return Installed{}, err
 	}
 	for _, f := range catalog.DescriptorFiles {
-		url, err := resolveURL(source.URL, f.Path)
+		name := f.Download
+		if name == "" {
+			name = f.Path
+		}
+		url, err := resolveURL(source.URL, name)
 		if err != nil {
 			return Installed{}, err
 		}

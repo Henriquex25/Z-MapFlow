@@ -8,6 +8,8 @@ Start Docker and save your project. **Save and build** runs the complete flow; *
 
 Follow the current stage and logs in the bottom panel. You may keep editing during a build: its snapshot remains tied to the saved revision that started it.
 
+Development builds also expose **Settings → Application → Firmware compiler → Integrated (experimental)** for supported Linux/Windows nRF52840 profiles. Packages are currently unpublished: use a matching prepared package folder for testing. See the [native environment experiment](../native-environments). Build history and the flash guide identify the selected compiler; changing compiler environments can recommend updating all devices, but does not itself require a pairing reset.
+
 ## Export
 
 After a successful build, choose **Export firmware** and select a folder. A toast confirms the completed export and shows the destination. Cancelling the folder selector does not report success.
