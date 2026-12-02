@@ -173,7 +173,10 @@ func TestNativeCancellationStopsDescendantsHoldingLogPipe(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", `trap 'kill "$child"; wait "$child"; exit 1' TERM; /usr/bin/setsid /bin/sleep 30 & child=$!; echo started; wait`)
+	// Wait for both parent PID assignment and the child's setsid transition.
+	// Merely echoing after fork can cancel before the child establishes its group.
+	ready := filepath.Join(t.TempDir(), "child-ready")
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", `trap 'kill "$child"; wait "$child"; exit 1' TERM; /usr/bin/setsid /bin/sh -c 'echo ready > "$1"; exec /bin/sleep 30' child "$1" & child=$!; while [ ! -f "$1" ]; do /bin/sleep 0.01; done; echo started; wait`, "parent", ready)
 	started := make(chan struct{}, 1)
 	done := make(chan error, 1)
 	go func() {

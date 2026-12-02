@@ -202,6 +202,40 @@ func TestWorkspaceRecoveryRequiresMatchingOwner(t *testing.T) {
 	}
 }
 
+func TestInterruptedCleanupPreservesOwnershipForRetry(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("uses POSIX directory write permissions")
+	}
+	m, installed := workspaceFixture(t, filepath.Join(t.TempDir(), "limpeza interrompida"))
+	lease, err := m.Acquire(installed.ID, Requirement{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Close()
+	paths, err := lease.PrepareCompilerPaths(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	external := lease.external[0]
+	external.file.Close()
+	if err := os.Chmod(paths.Components["sdk"], 0500); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanupWorkspace(external.record); err == nil {
+		t.Fatal("cleanup unexpectedly removed a protected payload")
+	}
+	if _, err := os.Stat(filepath.Join(external.record.Path, "owner.json")); err != nil {
+		t.Fatal("failed cleanup removed ownership evidence", err)
+	}
+	os.Chmod(paths.Components["sdk"], 0700)
+	if err := lease.Close(); err != nil {
+		t.Fatal("cleanup retry failed", err)
+	}
+	if _, err := os.Stat(external.record.Path); !os.IsNotExist(err) {
+		t.Fatal("workspace remained after cleanup retry", err)
+	}
+}
+
 func TestCanonicalPathResolvesAliasesBeforeCompatibilityCheck(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("symlink creation can need Developer Mode")

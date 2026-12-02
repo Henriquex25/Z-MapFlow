@@ -286,7 +286,27 @@ func cleanupWorkspace(record workspaceRecord) error {
 	// can acquire this root through its journal while the store lease is held.
 	unlock(file)
 	file.Close()
-	return removeTree(record.Path)
+	// Keep ownership evidence until the payload is gone. If cleanup is itself
+	// interrupted, the next operation can safely finish removing the remainder.
+	entries, err := os.ReadDir(record.Path)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.Name() == "owner.json" || entry.Name() == ".lease" {
+			continue
+		}
+		if err := removeTree(filepath.Join(record.Path, entry.Name())); err != nil {
+			return err
+		}
+	}
+	if err := os.Remove(filepath.Join(record.Path, ".lease")); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if err := os.Remove(filepath.Join(record.Path, "owner.json")); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return os.Remove(record.Path)
 }
 
 func recoverWorkspaces(root string) {

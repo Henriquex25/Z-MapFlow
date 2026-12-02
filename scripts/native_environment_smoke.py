@@ -110,6 +110,7 @@ def main():
     first = json.loads((root / 'consumer João/last-build.json').read_text(encoding='utf-8'))
     if first['status'] != 'success' or len(first['artifacts']) != 5:
         raise RuntimeError('managed Sofle build did not produce all five UF2s')
+    run([manager, 'verify', '--root', store, '--id', pin], root / 'verify-after-first-build.log')
     snapshot = root / 'consumer João/builds' / first['id']
     for source in (snapshot / 'native-configs').glob('*.config'):
         dest = root / 'effective' / source.name
@@ -125,9 +126,10 @@ def main():
         if second['status'] != 'success' or len(second['artifacts']) != 2:
             raise RuntimeError('moved environment did not produce Lily58 UF2s')
         specification = json.loads((root / 'moved João/builds' / second['id'] / 'native-workspace.json').read_text(encoding='utf-8'))
+        run([manager, 'verify', '--root', moved, '--id', pin], root / 'verify-after-move.log')
+        run([manager, 'list', '--root', moved], root / 'status-after-move.json')
         if not specification['temporary'] or Path(specification['cache']).parent.exists():
             raise RuntimeError('compatible temporary workspace was not selected/cleaned')
-        run([manager, 'verify', '--root', moved, '--id', pin], root / 'verify-after-move.log')
     run([manager, 'list', '--root', moved], root / 'status-before-cleanup.json')
     run([manager, 'clear-cache', '--root', moved], root / 'clear-cache.log')
     # No catalog URL/server is available: clearing caches must preserve tools.

@@ -216,6 +216,9 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 		}
 		args = append([]string{"-I", "-B", "-X", "utf8", "-m", "west"}, args[1:]...)
 		args = append(args, "-DZephyr_DIR="+filepath.ToSlash(filepath.Join(workspace, "zephyr", "share", "zephyr-package", "cmake")), "-DPYTHON_EXECUTABLE="+filepath.ToSlash(python), "-DCMAKE_MAKE_PROGRAM="+filepath.ToSlash(tools["ninja"]), "-DDTC="+filepath.ToSlash(tools["dtc"]))
+		// Windows' LOCALAPPDATA/.cache probe can fall back to ZEPHYR_BASE/.cache.
+		// Always keep toolchain capability probes outside immutable components.
+		args = append(args, "-DUSER_CACHE_DIR="+filepath.ToSlash(filepath.Join(state, "cache", "zephyr")))
 		// In Docker the generated config is the west manifest project, so Zephyr
 		// discovers its module automatically. Here the prepared workspace has a
 		// separate manifest: register the generated module explicitly.
