@@ -50,6 +50,8 @@ def logical_size(root):
 def build_minimal(base, output):
     if output.exists():
         raise ValueError("use a new output directory; existing bundles are never overwritten")
+    if output.resolve().is_relative_to(base.resolve()):
+        raise ValueError("output must be outside the immutable base bundle")
     profile = json.loads(PROFILE.read_text())
     original = json.loads((base / "bundle.json").read_text())
     expected = next(p["revision"] for p in profile["manifest"]["projects"] if p["name"] == "zmk")
@@ -89,6 +91,8 @@ def components(bundle, output):
     """Prepare local download-sized artifacts; no release/remote URLs implied."""
     if output.exists():
         raise ValueError("component destination already exists")
+    if output.resolve().is_relative_to(bundle.resolve()):
+        raise ValueError("component output must be outside the immutable bundle")
     output.mkdir(parents=True)
     metadata = json.loads((bundle / "bundle.json").read_text())
     catalog = {"schema": 1, "profile": "nrf52840", "boards": BOARDS,
@@ -108,6 +112,16 @@ def components(bundle, output):
             "sha256": sha, "downloadBytes": archive.stat().st_size,
             "unpackedBytes": logical_size(bundle / name),
         })
+    # The small profile descriptor is separate, so changing its provenance does
+    # not force a new download of the shared source/compiler archives.
+    shutil.copyfile(bundle / "bundle.json", output / "bundle.json")
+    shutil.copytree(bundle / "provenance", output / "provenance")
+    descriptor = [output / "bundle.json", *sorted((output / "provenance").iterdir())]
+    catalog["descriptorFiles"] = [{
+        "path": path.relative_to(output).as_posix(),
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "bytes": path.stat().st_size,
+    } for path in descriptor]
     (output / "catalog.json").write_text(json.dumps(catalog, indent=2) + "\n")
     return catalog
 

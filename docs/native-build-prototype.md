@@ -1,6 +1,6 @@
 # Portable native build experiment
 
-This is a developer prototype, **not a desktop feature or a supported replacement for Docker**. The application still uses Docker. The first producer/consumer supports Linux x86-64, the current pinned ZMK revision, Sofle nice!nano/SuperMini targets and the ARM Zephyr SDK. Windows/macOS packaging and firmware execution are not validated by this experiment.
+This is a developer prototype, **not a desktop feature or a supported replacement for Docker**. The application still uses Docker. Producers target Linux and Windows x86-64, the current pinned ZMK revision and an nRF52840 toolchain shared by compatible keyboards. See the dated results below for what was actually executed. macOS is outside this phase.
 
 The experiment asks whether a prepared package can compile firmware without Docker, a system Python/Git/compiler, network access during compilation, global package installation or changes to the user's shell configuration. It isolates dependencies and settings; it is **not a security sandbox**. The operating system's kernel, dynamic loader and compatible system libraries remain requirements.
 
@@ -42,9 +42,54 @@ The default fixture uses Sofle nice!nano/SuperMini, a macro and an ABNT2 key. It
   --variant nice_nano_v2_dongle --status-sync
 ```
 
-For an explicitly selected exported project, pass `--project /path/to/project.json`. Only the Sofle plugin is registered in this first command. Legacy ZMK revisions, additional external plugin modules and user `ZMK_EXTRA_MODULES` arguments are rejected rather than silently using an incompatible package or dropping a user's module.
+For an explicitly selected exported project, pass `--project /path/to/project.json`. The command registers Sofle v2, Lily58 and Silakka54 Wireless; select a synthetic fixture with `--keyboard lily58` or `--keyboard silakka54_wireless`. Legacy ZMK revisions, additional external plugin modules and user `ZMK_EXTRA_MODULES` arguments are rejected rather than silently using an incompatible package or dropping a user's module. The thin package also rejects targets outside its explicit board list before preparing a cache; it does not include the RP2040 wired Silakka toolchain.
 
-The command uses the real generator, saved project snapshot, build manager and UF2 validation. It replaces inherited PATH/Python/CMake/Zephyr/compiler settings and redirects HOME, temporary files and caches into the experiment directory. All programs found through PATH come from the package. It does not run `west update`, `west zephyr-export`, pip or a package manager during compilation. Linux cancellation terminates the process group, including compiler children. One cache cannot be used by simultaneous native jobs; an interrupted lock needs inspection before manual removal.
+The command uses the real generator, saved project snapshot, build manager and UF2 validation. It replaces inherited PATH/Python/CMake/Zephyr/compiler settings and redirects HOME, temporary files and caches into the experiment directory. Development tools found through PATH come from the package; Windows additionally exposes System32 for OS components. It does not run `west update`, `west zephyr-export`, pip or a package manager during compilation. Linux cancellation terminates the process group, including compiler children. Windows starts the process suspended, assigns it to a Job Object before resuming it and terminates the job on cancellation/launcher exit. One cache cannot be used by simultaneous native jobs; an interrupted lock needs inspection before manual removal.
+
+## Shared nRF52840 components
+
+Selecting keyboard models is useful for presentation, but most download weight is shared. Sofle, Lily58 and Silakka Wireless use the same compiler, Zephyr/Nordic sources and host tools. Their model-specific definitions are small and already provided by the application/generator. Downloading a complete toolchain for each keyboard would duplicate hundreds of megabytes.
+
+The prototype therefore splits the prepared package into host runtime, nRF52840 SDK and pinned sources. A future application installer can infer those components from the selected keyboard/variant, download missing components on the first build and reuse them for other keyboards. A settings page can show installed components, their sizes and the keyboards using them; removal should respect shared usage and running builds. There is no first-launch wizard or download manager in this prototype.
+
+To derive and measure a thin package from an immutable full Linux package:
+
+```sh
+python3 scripts/native_minimal_bundle.py \
+  --base build/native-prototype/bundle \
+  --output build/native-prototype/nrf52840-bundle \
+  --components build/native-prototype/components
+```
+
+Use fresh output directories. The SDK retains the Cortex-M4 hard-float multilib used by nice!nano v2 and XIAO nRF52840, common compiler/includes and required libraries; other ARM/Thumb variants, GDB and host-tool installers are omitted. The standalone frozen west profile retains 13 modules rather than every Zephyr platform. ZMK/Zephyr Git metadata is kept for revision/version checks; other modules omit `.git`. The unrelocated runtime remains intact because deleting files recorded by conda-unpack would invalidate relocation.
+
+The component directory contains three archives, a JSON catalog with SHA-256/download/unpacked sizes, `bundle.json` and `provenance/`. To assemble the prototype manually, verify the catalog hashes, extract all three archives into one fresh bundle directory and copy the descriptor/provenance files there. These are local artifacts, not published release downloads. The catalog is not signed; authenticated distribution, an installer and complete license notices remain prerequisites for a consumer-facing feature.
+
+## Native Windows experiment
+
+The Windows-only producer installs nothing globally and uses a separate explicit Windows conda package lock, the official Windows ARM SDK archives and a checksum-verified portable DTC archive. It clones only the frozen source profile. Both `core.autocrlf=false` and `core.eol=lf` are set before checkout: ZMK's `text=auto` attributes otherwise convert canonical sources on Windows, breaking the existing strict reconnection-repair hash check. The producer verifies that the central source bytes match its Git blob; the repair guard remains unchanged.
+
+```powershell
+python scripts/native_windows_bundle.py --root C:/zmn-producer
+go build -o native-probe.exe ./cmd/native-build-prototype
+./native-probe.exe --bundle C:/zmn-producer/bundle --cache C:/zmn-cache `
+  --work 'C:/consumer João' --variant nice_nano_v2_dongle --status-sync
+```
+
+The dedicated `Native firmware prototype` workflow assembles these tools on Windows, tests process-tree cancellation and executes the real provider with developer-tool PATH entries removed and deliberately invalid external Python/CMake/SDK variables. It uploads UF2s/logs/provenance, not installers or releases. Runner tool isolation is not the same as testing a clean Windows end-user installation, hardware, or every Windows username/path configuration.
+
+## Controlled compiler comparison
+
+```sh
+python3 scripts/native_prototype_compare.py --bundle /path/to/thin-bundle \
+  --config /path/to/generated/config --work /path/to/fresh-comparison
+```
+
+This harness runs image tools and private native tools **sequentially in the same Linux container**, using the same frozen source/config snapshot, paths, Docker volume, two-CPU/2-GiB limit, two compiler workers and offline environment. Each run starts with empty build/settings directories, pristine targets and ccache disabled. Both use the same explicit Zephyr package/generated module registration. Runtime copying/relocation is measured separately. UF2 block magic, alignment and nRF52840 family are checked before recording results; logs, effective configs and artifacts are retained. Only its own temporary container/volume are removed.
+
+This controls compiler throughput and filesystem/resource differences. It does **not** measure the complete application Docker provider, host-native performance, Docker Desktop VM startup, downloads or installation. The native host/clean-OS provider tests remain separate evidence. A single ordered pair is not a statistical benchmark.
+
+Pass `--components /path/to/components` instead of `--bundle` to verify archive/descriptor checksums and assemble the package inside the fixture before either timed run. This also checks that the prepared download components can reconstruct a working package. Preparation/relocation is excluded from compilation timing.
 
 The generated configuration is registered explicitly with `ZMK_EXTRA_MODULES` when it contains `zephyr/module.yml`; otherwise dongle/OLED symbols would be missing because the prepared west manifest lives elsewhere. `Zephyr_DIR` is supplied directly rather than registering a CMake package globally.
 

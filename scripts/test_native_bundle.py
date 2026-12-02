@@ -62,15 +62,17 @@ class NativeBundleTest(unittest.TestCase):
             self.assertFalse((root / "outside").exists())
 
     def test_host_lock_pins_every_artifact_with_sha256(self):
-        lock = Path(__file__).parent / "native-prototype/host-tools-linux-64.lock"
-        lines = lock.read_text().splitlines()
-        self.assertEqual(lines[0], "@EXPLICIT")
-        self.assertGreater(len(lines), 10)
-        for line in lines[1:]:
-            url, digest = line.rsplit("#", 1)
-            self.assertTrue(url.startswith("https://conda.anaconda.org/conda-forge/"))
-            self.assertEqual(len(digest), 64)
-            int(digest, 16)
+        for name in ["host-tools-linux-64.lock", "host-tools-win-64.lock"]:
+            with self.subTest(lock=name):
+                lock = Path(__file__).parent / "native-prototype" / name
+                lines = lock.read_text().splitlines()
+                self.assertEqual(lines[0], "@EXPLICIT")
+                self.assertGreater(len(lines), 10)
+                for line in lines[1:]:
+                    url, digest = line.rsplit("#", 1)
+                    self.assertTrue(url.startswith("https://conda.anaconda.org/conda-forge/"))
+                    self.assertEqual(len(digest), 64)
+                    int(digest, 16)
 
 
 if __name__ == "__main__":

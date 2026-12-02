@@ -123,7 +123,7 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 		if err = copyNativeTree(ctx, filepath.Join(root, "runtime"), runtimeRoot); err != nil {
 			return err
 		}
-		unpack := exec.CommandContext(ctx, python, "-I", "-B", nativeUnpack(runtimeRoot))
+		unpack := exec.CommandContext(ctx, python, "-I", "-B", "-X", "utf8", nativeUnpack(runtimeRoot))
 		unpack.Env = env
 		if err = nativeStream(unpack, log); err != nil {
 			return fmt.Errorf("relocate private runtime: %w", err)
@@ -175,7 +175,7 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 	if err != nil || strings.TrimSpace(string(out)) != plugin.ZMKRevision {
 		return fmt.Errorf("native ZMK source revision does not match the plugin: %s (%v)", out, err)
 	}
-	if err = run("-I", "-B", "-m", "west", "--version"); err != nil {
+	if err = run("-I", "-B", "-X", "utf8", "-m", "west", "--version"); err != nil {
 		return err
 	}
 	for _, target := range variant.Targets {
@@ -192,7 +192,7 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 				args[i] = filepath.ToSlash(filepath.Join(cache, args[i]))
 			}
 		}
-		args = append([]string{"-I", "-B", "-m", "west"}, args[1:]...)
+		args = append([]string{"-I", "-B", "-X", "utf8", "-m", "west"}, args[1:]...)
 		args = append(args, "-DZephyr_DIR="+filepath.ToSlash(filepath.Join(workspace, "zephyr", "share", "zephyr-package", "cmake")), "-DPYTHON_EXECUTABLE="+filepath.ToSlash(python), "-DCMAKE_MAKE_PROGRAM="+filepath.ToSlash(tools["ninja"]), "-DDTC="+filepath.ToSlash(tools["dtc"]))
 		// In Docker the generated config is the west manifest project, so Zephyr
 		// discovers its module automatically. Here the prepared workspace has a
@@ -222,6 +222,7 @@ func nativeEnvironment(root, runtimeRoot, workspace, state string) []string {
 		"XDG_CACHE_HOME=" + filepath.Join(state, "cache"),
 		"XDG_CONFIG_HOME=" + filepath.Join(state, "config"),
 		"LANG=C.UTF-8", "LC_ALL=C.UTF-8", "PYTHONNOUSERSITE=1", "PYTHONDONTWRITEBYTECODE=1",
+		"PYTHONUTF8=1", "PYTHONIOENCODING=utf-8",
 		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_OPTIONAL_LOCKS=0",
 		"WEST_CONFIG_SYSTEM=/dev/null", "WEST_CONFIG_GLOBAL=/dev/null",
 		"ZEPHYR_BASE=" + filepath.ToSlash(filepath.Join(workspace, "zephyr")),

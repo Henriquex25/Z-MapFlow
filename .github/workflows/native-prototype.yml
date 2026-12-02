@@ -6,7 +6,7 @@ on:
       - '.github/workflows/native-prototype.yml'
       - 'scripts/native*'
       - 'scripts/native-prototype/**'
-      - 'internal/firmware/native*'
+      - 'internal/firmware/**'
       - 'cmd/native-build-prototype/**'
 permissions:
   contents: read
@@ -59,4 +59,5 @@ jobs:
             ${{ runner.temp }}/consumer João/builds/**/result.json
             ${{ runner.temp }}/consumer João/builds/**/artifacts/*
             ${{ runner.temp }}/zmn-producer/bundle/provenance/*
+            ${{ runner.temp }}/zmn-producer/package-sizes.json
           retention-days: 7

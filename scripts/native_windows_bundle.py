@@ -13,7 +13,7 @@ import subprocess
 import zipfile
 
 from native_bundle_prototype import download, extract, command, PYTHON_PACKAGES, write_manifest
-from native_minimal_bundle import build_minimal, PROFILE
+from native_minimal_bundle import build_minimal, logical_size, PROFILE
 
 
 MAMBA_URL = "https://conda.anaconda.org/conda-forge/win-64/micromamba-2.3.3-0.tar.bz2"
@@ -117,6 +117,9 @@ def main():
     (provenance / "downloads.json").write_text(json.dumps({"micromamba": MAMBA_SHA, "sdk": SDK_FILES, "dtc": {"url": DTC_URL, "sha256": DTC_SHA}}, indent=2) + "\n")
     write_manifest(base, platform_name="windows/amd64")
     build_minimal(base, root / "bundle")
+    sizes = {name: logical_size(root / "bundle" / name) for name in ["runtime", "sdk", "sources"]}
+    (root / "package-sizes.json").write_text(json.dumps({"unpackedBytes": sizes}, indent=2) + "\n")
+    print(json.dumps({"unpackedBytes": sizes}, indent=2), flush=True)
     print("Prepared Windows package:", root / "bundle", flush=True)
 
 
