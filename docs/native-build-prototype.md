@@ -50,7 +50,7 @@ The command uses the real generator, saved project snapshot, build manager and U
 
 Selecting keyboard models is useful for presentation, but most download weight is shared. Sofle, Lily58 and Silakka Wireless use the same compiler, Zephyr/Nordic sources and host tools. Their model-specific definitions are small and already provided by the application/generator. Downloading a complete toolchain for each keyboard would duplicate hundreds of megabytes.
 
-The prototype therefore splits the prepared package into host runtime, nRF52840 SDK and pinned sources. A future application installer can infer those components from the selected keyboard/variant, download missing components on the first build and reuse them for other keyboards. A settings page can show installed components, their sizes and the keyboards using them; removal should respect shared usage and running builds. There is no first-launch wizard or download manager in this prototype.
+The prototype therefore splits the prepared package into host runtime, nRF52840 SDK and pinned sources. A future application installer can infer those components from the selected keyboard/variant, download missing components on the first build and reuse them for other keyboards. A settings page can show installed components, their sizes and the keyboards using them; removal should respect shared usage and running builds. Host tools/SDK are OS-specific; reusing a bit-identical source archive between operating systems is not yet validated. There is no first-launch wizard or download manager in this prototype.
 
 To derive and measure a thin package from an immutable full Linux package:
 
@@ -131,6 +131,32 @@ Effective configs confirm relay/reconnection repair enabled and deep sleep disab
 The unoptimized prepared package contains approximately **429 MiB runtime + 1,082 MiB SDK + 2,779 MiB sources**, about **4.2 GiB of logical uncompressed content**, before consumer build caches. It includes unused Zephyr modules and ARM SDK variants. The runtime archive alone is about 164 MiB; the full package's compressed size was not measured. Size reduction is required before treating this as an end-user installer.
 
 Preparation reused an immutable, predownloaded west source seed. Host packages were reproduced offline from the explicit SHA-256 lock. The source-fetch path from an entirely new network workspace was not exercised end-to-end in this round. Full Go race/vet, 32 Python tests and the documentation build passed; cross-compiling Go checks code portability, not native firmware support on Windows/macOS. No personal project was loaded, hardware flashed, desktop provider changed, version bumped or release published.
+
+## Second-phase results — 2026-12-02
+
+The thin Linux package was compiled on the host with deliberately invalid external PATH/Python/CMake/SDK variables. Sofle dongle/relay/portrait/reset produced five UF2s in 287.79 s, Lily58 produced two in 169.58 s and Silakka54 Wireless produced two in 156.74 s. Both additional keyboards reused the Sofle runtime/cache and required no additional tool download. These host timings validate compatibility; they are not the controlled comparison below.
+
+| Linux component | Unpacked regular-file bytes | Compressed download |
+| --- | ---: | ---: |
+| Private runtime | 444,752,987 | 171,426,684 |
+| Thin nRF52840 SDK | 263,600,406 | 87,639,722 |
+| Frozen sources | 947,140,693 | 377,811,462 |
+| **Total** | **1,655,494,086 (~1.54 GiB)** | **636,877,868 (~607 MiB)** |
+
+Descriptor/provenance adds about 21 KiB. The unpacked package is approximately 63% smaller than the first ~4.2-GiB bundle; consumer runtime copies and compiler caches require additional disk space. A full original compressed package was not measured, so this is not a claimed 63% reduction in download size. The host runtime was not trimmed.
+
+The component archives were checksum-verified and extracted inside the comparison fixture, reconstructing a working package. Sequential builds of the same five targets then produced:
+
+| Tools in the controlled Linux fixture | Compile time |
+| --- | ---: |
+| Official Docker image tools/SDK | 221.50 s |
+| Private native tools/thin SDK | 225.24 s |
+
+The native run was 1.7% longer in this single ordered pair; no statistically meaningful speed difference is established. Runtime copy/relocation took 21.51 s separately. Both had two CPU cores, 2 GiB, two compiler workers, empty/pristine build/settings state, ccache disabled, no networking and the same sources/configuration/volume/paths. **All five UF2 files and all five final `.config` files were byte-identical across the two tool sets.** The original upstream central source hash remained unchanged. Configuration snapshot SHA-256: `931acd23ec8bfccf41ed33dd6d84e711213344321f6b7453619ec3b013eb221b`. This is compiler-throughput evidence, not a complete Docker-provider or host-vs-VM performance comparison.
+
+[Native Windows CI](https://github.com/Henriquex25/Z-MapFlow/actions/runs/46810885165) assembled the Windows package from fresh downloads/clones and generated five Sofle dongle/relay/portrait/reset UF2s in 333.34 s with developer-tool PATH entries removed. All downloaded artifacts identify the nRF52840 UF2 family (`0xADA52840`). Native Windows process-tree cancellation passed in 0.04 s. This validates actual firmware execution of the Windows tools, rather than only cross-compiling Go; no Windows hardware/GUI/clean-end-user-machine validation is claimed. An initial run exposed CRLF conversion in the source checkout, fixed with explicit `core.eol=lf` and a Git-blob byte comparison rather than weakening the reconnection repair guard. Private Python now explicitly uses UTF-8, independent of the Windows locale.
+
+Full Go race/vet, 36 Python tests, the documentation build and normal Linux/Windows app CI passed. The extra native Windows workflow retains build logs, UF2s, provenance, package sizes and effective configuration for inspection. Local experiment records are under `build/native-prototype/stage2/`; large packages/caches are ignored. Docker remains the app default; this phase adds no first-launch selection, download UI, native desktop preference, macOS build, release or hardware flash.
 
 ## Acceptance and remaining work
 
