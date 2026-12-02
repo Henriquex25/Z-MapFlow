@@ -39,13 +39,31 @@ type Installed struct {
 
 type Lease struct {
 	Installed
-	once sync.Once
-	file *os.File
+	once      sync.Once
+	file      *os.File
+	root      string
+	workspace string
+	external  []leasedWorkspace
 }
 
 func (l *Lease) Close() error {
 	var err error
-	l.once.Do(func() { unlock(l.file); err = l.file.Close() })
+	l.once.Do(func() {
+		for _, external := range l.external {
+			// Close without explicit unlock: an inherited supervisor descriptor
+			// must keep protecting its workspace if the launcher exited early.
+			external.file.Close()
+			if cleanupErr := cleanupWorkspace(external.record); cleanupErr == nil {
+				os.Remove(external.journal)
+			} else if !errors.Is(cleanupErr, ErrBusy) {
+				err = cleanupErr
+			}
+		}
+		unlock(l.file)
+		if closeErr := l.file.Close(); err == nil {
+			err = closeErr
+		}
+	})
 	return err
 }
 
@@ -67,9 +85,10 @@ type ComponentStatus struct {
 }
 
 type Status struct {
-	Profiles   []ProfileStatus   `json:"profiles"`
-	Components []ComponentStatus `json:"components"`
-	CacheBytes int64             `json:"cacheBytes"`
+	Profiles          []ProfileStatus   `json:"profiles"`
+	Components        []ComponentStatus `json:"components"`
+	CacheBytes        int64             `json:"cacheBytes"`
+	PendingWorkspaces int               `json:"pendingWorkspaces"`
 }
 
 func (m *Manager) lock() (string, *os.File, error) {
@@ -132,6 +151,7 @@ func (m *Manager) lock() (string, *os.File, error) {
 			return failed(fmt.Errorf("invalid managed directory %s", name))
 		}
 	}
+	recoverWorkspaces(root)
 	return root, file, nil
 }
 
@@ -403,7 +423,7 @@ func (m *Manager) Acquire(id string, req Requirement) (*Lease, error) {
 		release(lock)
 		return nil, err
 	}
-	return &Lease{Installed: installed, file: lock}, nil
+	return &Lease{Installed: installed, file: lock, root: root, workspace: installed.Workspace}, nil
 }
 
 func (m *Manager) Verify(ctx context.Context, id string) error {
@@ -501,6 +521,12 @@ func (m *Manager) Inspect() (Status, error) {
 			return status, err
 		}
 	}
+	journals, _ := os.ReadDir(filepath.Join(root, "tmp"))
+	for _, entry := range journals {
+		if strings.HasPrefix(entry.Name(), "workspace-") && strings.HasSuffix(entry.Name(), ".json") {
+			status.PendingWorkspaces++
+		}
+	}
 	return status, nil
 }
 
@@ -511,6 +537,21 @@ func (m *Manager) ClearCache() error {
 	}
 	defer release(lock)
 	for _, name := range []string{"work", "downloads", "tmp"} {
+		if name == "tmp" {
+			entries, err := os.ReadDir(filepath.Join(root, name))
+			if err != nil {
+				return err
+			}
+			for _, entry := range entries {
+				if strings.HasPrefix(entry.Name(), "workspace-") && strings.HasSuffix(entry.Name(), ".json") {
+					continue
+				}
+				if err := removeTree(filepath.Join(root, name, entry.Name())); err != nil {
+					return err
+				}
+			}
+			continue
+		}
 		if err := removeTree(filepath.Join(root, name)); err != nil {
 			return err
 		}

@@ -62,6 +62,8 @@ jobs:
             ${{ runner.temp }}/managed-native/**/builds/**/build.log
             ${{ runner.temp }}/managed-native/**/builds/**/result.json
             ${{ runner.temp }}/managed-native/**/builds/**/native-environment.json
+            ${{ runner.temp }}/managed-native/**/builds/**/native-workspace.json
+            ${{ runner.temp }}/managed-native/**/builds/**/native-configs/*
             ${{ runner.temp }}/managed-native/**/builds/**/artifacts/*
             ${{ runner.temp }}/managed-native/effective/**
             ${{ runner.temp }}/zmn-components/provenance/*

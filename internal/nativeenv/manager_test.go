@@ -416,6 +416,15 @@ func TestStoreLockHelper(t *testing.T) {
 		os.Exit(2)
 	}
 	defer lease.Close()
+	if os.Getenv("ZMAPFLOW_ENV_LOCK_HELPER") == "workspace" {
+		paths, err := lease.PrepareCompilerPaths(context.Background(), nil)
+		if err != nil {
+			os.Exit(3)
+		}
+		fmt.Println(paths.Cache)
+		time.Sleep(time.Minute)
+		return
+	}
 	fmt.Println("locked")
 	time.Sleep(time.Minute)
 }

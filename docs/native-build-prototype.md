@@ -33,7 +33,7 @@ Move/copy the prepared bundle and the static executable to the machine under tes
 ./native-build-prototype --bundle /path/to/bundle --work /path/to/experiment
 ```
 
-The pinned Zephyr splits spaces in devicetree paths. The prototype therefore requires **bundle and compiler-cache paths without whitespace or semicolons**. Project/output paths may contain spaces: pass `--cache /path/without-spaces` to place compiler inputs there. UTF-8 names without whitespace are a separate test. Automatic selection of a compatible workspace on each platform is required before end-user integration; Windows profiles containing spaces are an important outstanding case.
+The pinned Zephyr splits spaces in devicetree paths. The direct `--bundle` CLI therefore requires **bundle and compiler-cache paths without whitespace or semicolons**. Project/output paths may contain spaces: pass `--cache /path/without-spaces` to place compiler inputs there. The [managed provider](native-environments.md) now selects physical compatible inputs/cache automatically for stores with spaces/Unicode/punctuation; ordinary installed paths keep their existing cache. Temporary views may add preparation time/disk usage and do not require repeated component downloads.
 
 The default fixture uses Sofle nice!nano/SuperMini, a macro and an ABNT2 key. It never reads the desktop's saved project. To test central dongle, status synchronization and portrait display generation:
 

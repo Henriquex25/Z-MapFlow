@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"unicode"
 	"z-mapflow/internal/models"
 	"z-mapflow/internal/nativeenv"
 	"z-mapflow/internal/project"
@@ -23,20 +22,19 @@ func (n ManagedNativePrototypeProvider) Run(ctx context.Context, dir string, p m
 	if n.Environment == nil {
 		return fmt.Errorf("native environment manager is required")
 	}
-	// Fail before a large download. The store supports arbitrary user paths,
-	// but this pinned Zephyr still needs space-free compiler input paths.
-	root, err := filepath.Abs(n.Environment.Root)
+	root, err := nativeenv.CanonicalPath(n.Environment.Root)
 	if err != nil {
 		return err
 	}
-	if strings.IndexFunc(root, unicode.IsSpace) >= 0 || strings.Contains(root, ";") {
-		return fmt.Errorf("this experimental compiler needs an environment path without spaces/semicolons; automatic compatible path selection is not implemented yet")
-	}
-	job, err := filepath.Abs(dir)
+	job, err := nativeenv.CanonicalPath(dir)
 	if err != nil {
 		return err
 	}
-	if job == root || strings.HasPrefix(job, root+string(filepath.Separator)) {
+	relative, err := filepath.Rel(root, job)
+	if err != nil {
+		return err
+	}
+	if relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return fmt.Errorf("build snapshots must be outside the managed environment store")
 	}
 	if err := nativeProjectModules(p, plugin); err != nil {
@@ -66,12 +64,28 @@ func (n ManagedNativePrototypeProvider) Run(ctx context.Context, dir string, p m
 	if err != nil {
 		return err
 	}
-	defer lease.Close()
+	defer func() {
+		if err := lease.Close(); err != nil {
+			log("Native temporary workspace cleanup deferred: " + err.Error())
+		}
+	}()
+	paths, err := lease.PrepareCompilerPaths(ctx, func(p nativeenv.Progress) {
+		log("ZMAPFLOW_STAGE:environment_workspace")
+		log("Preparing compatible compiler paths: " + p.Component)
+	})
+	if err != nil {
+		return err
+	}
 	// Record the exact environment independently of the desktop's current Docker
 	// fingerprints. This file stays with the private experiment's build snapshot.
 	if err := storage.AtomicJSON(filepath.Join(dir, "native-environment.json"), lease.Installed); err != nil {
 		return err
 	}
-	provider := NativePrototypeProvider{BundleRoot: filepath.Dir(lease.Manifest), CacheRoot: lease.Workspace, managed: &lease.Installed, lease: lease}
+	if err := storage.AtomicJSON(filepath.Join(dir, "native-workspace.json"), paths); err != nil {
+		return err
+	}
+	inputs := lease.Installed
+	inputs.Components = paths.Components
+	provider := NativePrototypeProvider{BundleRoot: filepath.Dir(lease.Manifest), CacheRoot: paths.Cache, managed: &inputs, lease: lease}
 	return provider.Run(ctx, dir, p, plugin, log)
 }

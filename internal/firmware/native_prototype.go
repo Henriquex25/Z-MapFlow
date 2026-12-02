@@ -18,6 +18,7 @@ import (
 	"z-mapflow/internal/models"
 	"z-mapflow/internal/nativeenv"
 	"z-mapflow/internal/project"
+	"z-mapflow/internal/storage"
 )
 
 type NativePrototypeProvider struct {
@@ -45,7 +46,7 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 	if n.BundleRoot == "" || n.CacheRoot == "" || cache == root || strings.HasPrefix(cache+string(os.PathSeparator), root+string(os.PathSeparator)) {
 		return fmt.Errorf("provide separate bundle and cache directories")
 	}
-	if strings.IndexFunc(root+cache, unicode.IsSpace) >= 0 || strings.ContainsAny(root+cache, ";") {
+	if n.managed == nil && (strings.IndexFunc(root+cache, unicode.IsSpace) >= 0 || strings.ContainsAny(root+cache, ";")) {
 		return fmt.Errorf("pinned Zephyr does not support whitespace/semicolons in build paths; use bundle/cache paths without spaces (CLI: --cache PATH). Project/output folders may contain spaces")
 	}
 	manifestPath := filepath.Join(root, "bundle.json")
@@ -53,6 +54,9 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 	if n.managed != nil {
 		manifestPath = n.managed.Manifest
 		workspace, sdk, runtimeSource = n.managed.Components["sources"], n.managed.Components["sdk"], n.managed.Components["runtime"]
+		if !nativeenv.CompilerPathCompatible(cache) || !nativeenv.CompilerPathCompatible(workspace) || !nativeenv.CompilerPathCompatible(sdk) {
+			return fmt.Errorf("managed compiler paths are incompatible")
+		}
 	}
 	data, err := os.ReadFile(manifestPath)
 	if err != nil {
@@ -87,12 +91,15 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 	if err = os.MkdirAll(cache, 0700); err != nil {
 		return err
 	}
-	// Fail rather than racing a second process or automatically deleting a lock.
-	lock := filepath.Join(cache, ".native-lock")
-	if err = os.Mkdir(lock, 0700); err != nil {
-		return fmt.Errorf("native workspace is locked; if interrupted, verify no build is running before removing %s: %w", lock, err)
+	// Managed builds already hold an OS lease inherited by their supervisors.
+	// Only the legacy direct CLI needs the older directory lock.
+	if n.lease == nil {
+		lock := filepath.Join(cache, ".native-lock")
+		if err = os.Mkdir(lock, 0700); err != nil {
+			return fmt.Errorf("native workspace is locked; if interrupted, verify no build is running before removing %s: %w", lock, err)
+		}
+		defer os.Remove(lock)
 	}
-	defer os.Remove(lock)
 	state := filepath.Join(cache, "state")
 	for _, sub := range []string{"home", "tmp", "cache", "config"} {
 		if err = os.MkdirAll(filepath.Join(state, sub), 0700); err != nil {
@@ -106,13 +113,23 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 	python := nativePython(runtimeRoot)
 	env := nativeEnvironmentSDK(sdk, runtimeRoot, workspace, state)
 	runtimeStamp := filepath.Join(cache, ".runtime-ready")
-	if previous, e := os.ReadFile(runtimeStamp); e == nil {
-		if string(previous) != identity+"\n"+cache {
-			return fmt.Errorf("native runtime belongs to another bundle or location; choose a new cache directory")
-		}
-	} else {
-		if _, e := os.Stat(runtimeRoot); !os.IsNotExist(e) {
-			return fmt.Errorf("incomplete native runtime; choose a new cache directory")
+	previous, stampErr := os.ReadFile(runtimeStamp)
+	ready := stampErr == nil && string(previous) == identity+"\n"+cache
+	if !ready {
+		if n.lease != nil {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := n.lease.ResetRuntime(cache); err != nil {
+				return err
+			}
+		} else {
+			if stampErr == nil {
+				return fmt.Errorf("native runtime belongs to another bundle or location; choose a new cache directory")
+			}
+			if _, e := os.Stat(runtimeRoot); !os.IsNotExist(e) {
+				return fmt.Errorf("incomplete native runtime; choose a new cache directory")
+			}
 		}
 		log("ZMAPFLOW_STAGE:cache")
 		log("Preparing private runtime at its final installation path…")
@@ -127,7 +144,7 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 		if err = nativeStream(unpack, log); err != nil {
 			return fmt.Errorf("relocate private runtime: %w", err)
 		}
-		if err = os.WriteFile(runtimeStamp, []byte(identity+"\n"+cache), 0600); err != nil {
+		if err = storage.AtomicWrite(runtimeStamp, []byte(identity+"\n"+cache)); err != nil {
 			return err
 		}
 	}
@@ -205,7 +222,19 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 		if _, err := os.Stat(filepath.Join(config, "zephyr", "module.yml")); err == nil {
 			args = append(args, "-DZMK_EXTRA_MODULES="+filepath.ToSlash(config))
 		}
-		if err = run(args...); err != nil {
+		buildErr := run(args...)
+		configuration := filepath.Join(cache, "build", variant.ID, target.ID, "zephyr", ".config")
+		if info, statErr := os.Stat(configuration); statErr == nil && info.Mode().IsRegular() {
+			configDir := filepath.Join(dir, "native-configs")
+			captureErr := os.MkdirAll(configDir, 0700)
+			if captureErr == nil {
+				captureErr = copyNativeFile(configuration, filepath.Join(configDir, target.ID+".config"), 0600)
+			}
+			if captureErr != nil {
+				log("Could not preserve native effective configuration: " + captureErr.Error())
+			}
+		}
+		if err = buildErr; err != nil {
 			return fmt.Errorf("native target %s: %w", target.ID, err)
 		}
 		source := filepath.Join(cache, "build", variant.ID, target.ID, "zephyr", "zmk.uf2")
