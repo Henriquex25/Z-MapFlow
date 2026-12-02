@@ -1,4 +1,5 @@
 build/bin
+/build/native-prototype/
 node_modules
 frontend/dist
 

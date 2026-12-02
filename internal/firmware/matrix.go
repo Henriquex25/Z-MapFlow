@@ -13,17 +13,23 @@ import (
 func shellQuote(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
 
 func TargetBuildCommand(p models.Project, variant models.Variant, target models.Target) string {
+	args := targetBuildArgs(p, variant, target, "/workspace/config")
+	for i, a := range args {
+		args[i] = shellQuote(a)
+	}
+	return strings.Join(args, " ")
+}
+
+// Keep arguments as data for native processes; quote only when rendering a shell command.
+func targetBuildArgs(p models.Project, variant models.Variant, target models.Target, configDir string) []string {
 	settings := project.EffectiveTargetSettings(p, target)
 	args := []string{"west", "build", "-p", "always", "-s", "zmk/app", "-d", "build/" + variant.ID + "/" + target.ID, "-b", target.Board}
 	for _, snippet := range settings.Snippets {
 		args = append(args, "-S", snippet)
 	}
-	args = append(args, "--", "-DSHIELD="+target.Shield, "-DZMK_CONFIG=/workspace/config")
+	args = append(args, "--", "-DSHIELD="+target.Shield, "-DZMK_CONFIG="+configDir)
 	args = append(args, settings.CMakeArgs...)
-	for i, a := range args {
-		args[i] = shellQuote(a)
-	}
-	return strings.Join(args, " ")
+	return args
 }
 func GenerateBuildMatrix(p models.Project, plugin models.Plugin) (string, error) {
 	variant, err := project.Variant(p, plugin)

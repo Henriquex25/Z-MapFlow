@@ -1,0 +1,100 @@
+# Portable native build experiment
+
+This is a developer prototype, **not a desktop feature or a supported replacement for Docker**. The application still uses Docker. The first producer/consumer supports Linux x86-64, the current pinned ZMK revision, Sofle nice!nano/SuperMini targets and the ARM Zephyr SDK. Windows/macOS packaging and firmware execution are not validated by this experiment.
+
+The experiment asks whether a prepared package can compile firmware without Docker, a system Python/Git/compiler, network access during compilation, global package installation or changes to the user's shell configuration. It isolates dependencies and settings; it is **not a security sandbox**. The operating system's kernel, dynamic loader and compatible system libraries remain requirements.
+
+## Build a package (maintainer machine)
+
+Requires Python for the producer script, Go to build the test command, network access, disk space and Linux x86-64. These are producer requirements; the consumer uses the prepared package and compiled command.
+
+```sh
+python3 scripts/native_bundle_prototype.py --root build/native-prototype
+CGO_ENABLED=0 go build -o build/native-prototype/native-build-prototype ./cmd/native-build-prototype
+```
+
+The producer bootstraps a checksum-verified micromamba into its private directory, assembles host tools from the checked-in explicit URL/SHA-256 lock, installs pinned Python build dependencies and uses conda-pack to create a relocatable runtime. Micromamba/Conda need not be installed or run by the consumer. It downloads the official checksum-verified Zephyr SDK 0.16.9 minimal bundle and ARM compiler. Only the producer fetches ZMK/Zephyr modules.
+
+`--source-cache /path/to/prepared-west-workspace` can seed the sources instead of downloading them again; the producer verifies the ZMK commit and records the resolved west manifest. Use an immutable, dedicated seed: files are hardlinked on the same filesystem, with copying as a fallback. The resulting files remain valid if the seed is removed. Do not use a personal configuration repository: generated configuration is a separate synthetic fixture by default.
+
+Use a new root for each package attempt. Failed/partial packages are not automatically deleted. If tools and SDK were fully prepared but source preparation was interrupted, inspect/remove only the incomplete `bundle/sources` directory and resume with `--finish-sources`. The output is `build/native-prototype/bundle/`, including:
+
+- Unrelocated private runtime, SDK and prepared sources.
+- `bundle.json` with platform/schema/ZMK revision and a toolchain identity derived from the provenance records. Cache reuse requires the same identity and installation paths; this identity is not a signed package integrity guarantee.
+- `provenance/` with the host package lock, Python freeze, SDK/bootstrap checksums and frozen dependency manifest.
+
+Conda packages contain installation prefixes. Each consumer copies the runtime into its final cache directory and executes the bundled Python/conda-unpack there. **Do not run conda-unpack on the distributable runtime.** An installed cache cannot be moved; select a new cache if the location changes.
+
+## Compile on a consumer machine
+
+Move/copy the prepared bundle and the static executable to the machine under test. No producer tools need to be available there.
+
+```sh
+./native-build-prototype --bundle /path/to/bundle --work /path/to/experiment
+```
+
+The pinned Zephyr splits spaces in devicetree paths. The prototype therefore requires **bundle and compiler-cache paths without whitespace or semicolons**. Project/output paths may contain spaces: pass `--cache /path/without-spaces` to place compiler inputs there. UTF-8 names without whitespace are a separate test. Automatic selection of a compatible workspace on each platform is required before end-user integration; Windows profiles containing spaces are an important outstanding case.
+
+The default fixture uses Sofle nice!nano/SuperMini, a macro and an ABNT2 key. It never reads the desktop's saved project. To test central dongle, status synchronization and portrait display generation:
+
+```sh
+./native-build-prototype --bundle /path/to/bundle --work /path/to/experiment \
+  --variant nice_nano_v2_dongle --status-sync
+```
+
+For an explicitly selected exported project, pass `--project /path/to/project.json`. Only the Sofle plugin is registered in this first command. Legacy ZMK revisions, additional external plugin modules and user `ZMK_EXTRA_MODULES` arguments are rejected rather than silently using an incompatible package or dropping a user's module.
+
+The command uses the real generator, saved project snapshot, build manager and UF2 validation. It replaces inherited PATH/Python/CMake/Zephyr/compiler settings and redirects HOME, temporary files and caches into the experiment directory. All programs found through PATH come from the package. It does not run `west update`, `west zephyr-export`, pip or a package manager during compilation. Linux cancellation terminates the process group, including compiler children. One cache cannot be used by simultaneous native jobs; an interrupted lock needs inspection before manual removal.
+
+The generated configuration is registered explicitly with `ZMK_EXTRA_MODULES` when it contains `zephyr/module.yml`; otherwise dongle/OLED symbols would be missing because the prepared west manifest lives elsewhere. `Zephyr_DIR` is supplied directly rather than registering a CMake package globally.
+
+Prepared sources can be mounted read-only; only the relocated runtime, build output and private settings need a writable cache. This avoids duplicating all Zephyr sources for each installation. Build output is currently pristine per target, matching the existing Docker provider. Incremental compilation is a separate optimization. Complete logs, saved fixture, checksums and artifacts are under `experiment/builds/JOB_ID/`; `last-build.json` contains the latest result. No firmware is flashed.
+
+For the Docker comparison, use the same fixture/variant:
+
+```sh
+./native-build-prototype --docker-baseline --work /path/to/docker-comparison
+```
+
+## Bare-OS validation fixture
+
+After a native host build, maintainers can run the consumer in an Ubuntu 22.04 fixture:
+
+```sh
+python3 scripts/native_prototype_smoke.py \
+  --bundle build/native-prototype/bundle \
+  --binary build/native-prototype/native-build-prototype \
+  --work build/native-prototype/clean-fixture --status-sync
+```
+
+Docker is used only to supply a clean test operating system. The consumer has no Docker executable/socket and uses the same native provider as on the host. The fixture asserts that system Python, Git, CMake, Ninja and GCC are absent, disables networking, mounts the package/binary read-only, limits resources to two CPUs/2 GiB, and keeps writable runtime/build/output directories separate. The producer's staging directories and the host's development tools are not mounted. The output folder inside the fixture intentionally contains a space/accent; the compiler cache has a compatible path.
+
+## First results — 2026-12-01
+
+| Case | Validated UF2s | Observed total |
+| --- | --- | --- |
+| Native Pop!_OS 22.04, external PATH/Python/CMake/SDK settings deliberately invalid | 4: halves and two reset targets | 242.52 s |
+| Native repeat after interrupting a real compiler job, reusing the runtime | 4 | 254.31 s |
+| Offline/read-only Ubuntu 22.04 fixture, central dongle, relay and portrait OLEDs | 5: dongle, halves and two reset targets | 528.86 s |
+
+These are validation timings, **not a controlled performance comparison with Docker**. Native builds used two compiler jobs; the fixture also limited CPU/memory. The repeat and fixture overlapped on a shared host, and filesystem layouts differ. Builds remain pristine per target. Runtime setup took approximately 14 seconds in the first successful native run and 13 seconds in the clean fixture, inferred from job/start and runtime-ready timestamps; the repeat reused the prepared runtime.
+
+The real cancellation trial returned in 0.16 seconds after interruption, reported `cancelled`, left no processes working in the private cache and released the lock. The unit test additionally exercises a child in a separate process group, so termination gives supervisors a chance to stop their children. This does not constitute validation of arbitrary third-party build scripts.
+
+Effective configs confirm relay/reconnection repair enabled and deep sleep disabled on the dongle; both peripherals retain sleep and enable relay/custom portrait OLEDs. The original upstream central source SHA-256 remains `46455685cbaa16e4508a70fdd27ca5301f0288165efd6b343598eb963c9b0f3b`.
+
+The unoptimized prepared package contains approximately **429 MiB runtime + 1,082 MiB SDK + 2,779 MiB sources**, about **4.2 GiB of logical uncompressed content**, before consumer build caches. It includes unused Zephyr modules and ARM SDK variants. The runtime archive alone is about 164 MiB; the full package's compressed size was not measured. Size reduction is required before treating this as an end-user installer.
+
+Preparation reused an immutable, predownloaded west source seed. Host packages were reproduced offline from the explicit SHA-256 lock. The source-fetch path from an entirely new network workspace was not exercised end-to-end in this round. Full Go race/vet, 32 Python tests and the documentation build passed; cross-compiling Go checks code portability, not native firmware support on Windows/macOS. No personal project was loaded, hardware flashed, desktop provider changed, version bumped or release published.
+
+## Acceptance and remaining work
+
+- Compile on a clean machine without relying on a preinstalled development environment; test offline after preparation.
+- Repeat at a different installation path, including spaces/non-ASCII characters.
+- Compare first preparation, first build and repeat build separately; record package/disk sizes and memory.
+- Check ordinary halves, dongle relay/portrait/reset targets, actual UF2 family and generated effective configuration.
+- Test interrupted jobs and cache isolation. Physical keyboard validation remains separate.
+- Create and test native Windows/macOS packages early. Cross-compiling this Go command does not validate those toolchains.
+- Before desktop integration: package identity/integrity, complete license notices, supported OS/library baselines, controlled dependency updates, automatic installation/repair/removal and durable job diagnostics. Record provider/toolchain identity in build provenance and flash guidance; existing desktop fingerprints still use the Docker image identity, and prototype histories are separate.
+
+No settings UI, release packaging, updater behavior, project schema or version changes are part of this prototype.
