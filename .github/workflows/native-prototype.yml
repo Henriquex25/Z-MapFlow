@@ -59,5 +59,9 @@ jobs:
             ${{ runner.temp }}/consumer João/builds/**/result.json
             ${{ runner.temp }}/consumer João/builds/**/artifacts/*
             ${{ runner.temp }}/zmn-producer/bundle/provenance/*
+            ${{ runner.temp }}/zmn-producer/bundle/bundle.json
             ${{ runner.temp }}/zmn-producer/package-sizes.json
+            ${{ runner.temp }}/zmn-cache/build/**/zephyr/.config
+            ${{ runner.temp }}/zmn-cache/build/**/zmapflow-reconnect/central.c
+          include-hidden-files: true
           retention-days: 7
