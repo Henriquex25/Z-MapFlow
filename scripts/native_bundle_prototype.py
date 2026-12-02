@@ -68,12 +68,12 @@ def command(args, env=None, cwd=None, output=None):
         output.write_bytes(result.stdout)
 
 
-def write_manifest(bundle):
+def write_manifest(bundle, platform_name="linux/amd64"):
     digest = hashlib.sha256()
     for path in sorted((bundle / "provenance").iterdir()):
         digest.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
     (bundle / "bundle.json").write_text(json.dumps({
-        "schema": 1, "platform": "linux/amd64", "zmkRevision": ZMK,
+        "schema": 1, "platform": platform_name, "zmkRevision": ZMK,
         "toolchainId": digest.hexdigest(),
     }, indent=2) + "\n")
 

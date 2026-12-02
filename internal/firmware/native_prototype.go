@@ -25,16 +25,17 @@ type NativePrototypeProvider struct {
 }
 
 type nativeBundle struct {
-	Schema      int    `json:"schema"`
-	Platform    string `json:"platform"`
-	ZMKRevision string `json:"zmkRevision"`
-	ToolchainID string `json:"toolchainId"`
+	Schema      int      `json:"schema"`
+	Platform    string   `json:"platform"`
+	ZMKRevision string   `json:"zmkRevision"`
+	ToolchainID string   `json:"toolchainId"`
+	Boards      []string `json:"boards,omitempty"`
 }
 
 func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.Project, plugin models.Plugin, log func(string)) error {
-	// Do not silently treat a successful Linux experiment as Windows/macOS support.
-	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
-		return fmt.Errorf("native prototype currently supports Linux amd64 only")
+	// Only platforms with a dedicated producer are eligible for this experiment.
+	if (runtime.GOOS != "linux" && runtime.GOOS != "windows") || runtime.GOARCH != "amd64" {
+		return fmt.Errorf("native prototype currently supports Linux/Windows amd64 only")
 	}
 	root, err := filepath.Abs(n.BundleRoot)
 	if err != nil {
@@ -71,6 +72,21 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 			}
 		}
 	}
+	variant, err := project.Variant(p, plugin)
+	if err != nil {
+		return err
+	}
+	if len(manifest.Boards) > 0 {
+		for _, target := range variant.Targets {
+			found := false
+			for _, board := range manifest.Boards {
+				found = found || board == target.Board
+			}
+			if !found {
+				return fmt.Errorf("native package has no support for board %s", target.Board)
+			}
+		}
+	}
 	if err = os.MkdirAll(cache, 0700); err != nil {
 		return err
 	}
@@ -91,8 +107,7 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 	workspace := filepath.Join(root, "sources")
 	identity := string(data) + "\n" + root
 	runtimeRoot := filepath.Join(cache, "runtime")
-	tools := filepath.Join(runtimeRoot, "bin")
-	python := filepath.Join(tools, "python")
+	python := nativePython(runtimeRoot)
 	env := nativeEnvironment(root, runtimeRoot, workspace, state)
 	runtimeStamp := filepath.Join(cache, ".runtime-ready")
 	if previous, e := os.ReadFile(runtimeStamp); e == nil {
@@ -108,18 +123,28 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 		if err = copyNativeTree(ctx, filepath.Join(root, "runtime"), runtimeRoot); err != nil {
 			return err
 		}
-		unpack := exec.CommandContext(ctx, python, "-I", "-B", filepath.Join(tools, "conda-unpack"))
+		unpack := exec.CommandContext(ctx, python, "-I", "-B", nativeUnpack(runtimeRoot))
 		unpack.Env = env
-		configureNativeProcess(unpack)
-		if err = stream(unpack, log); err != nil {
+		if err = nativeStream(unpack, log); err != nil {
 			return fmt.Errorf("relocate private runtime: %w", err)
 		}
 		if err = os.WriteFile(runtimeStamp, []byte(identity+"\n"+cache), 0600); err != nil {
 			return err
 		}
 	}
-	for _, path := range []string{python, filepath.Join(tools, "cmake"), filepath.Join(tools, "ninja"), filepath.Join(tools, "git"), filepath.Join(tools, "gperf"), filepath.Join(tools, "dtc"), filepath.Join(root, "sdk", "arm-zephyr-eabi", "bin", "arm-zephyr-eabi-gcc")} {
-		if info, e := os.Stat(path); e != nil || !info.Mode().IsRegular() || info.Mode()&0111 == 0 {
+	tools := map[string]string{}
+	for _, name := range []string{"cmake", "ninja", "git", "gperf", "dtc"} {
+		tools[name], err = nativeTool(runtimeRoot, name)
+		if err != nil {
+			return err
+		}
+	}
+	gcc := "arm-zephyr-eabi-gcc"
+	if runtime.GOOS == "windows" {
+		gcc += ".exe"
+	}
+	for _, path := range []string{python, filepath.Join(root, "sdk", "arm-zephyr-eabi", "bin", gcc)} {
+		if info, e := os.Stat(path); e != nil || !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode()&0111 == 0) {
 			return fmt.Errorf("missing executable in native bundle: %s", path)
 		}
 	}
@@ -141,21 +166,16 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 		cmd := exec.CommandContext(ctx, python, args...)
 		cmd.Dir, cmd.Env = workspace, env
 		cmd.WaitDelay = 5 * time.Second
-		configureNativeProcess(cmd)
-		return stream(cmd, log)
+		return nativeStream(cmd, log)
 	}
 	// Refuse an accidentally substituted source checkout. No network or west update.
-	git := exec.CommandContext(ctx, filepath.Join(tools, "git"), "-C", filepath.Join(workspace, "zmk"), "rev-parse", "HEAD")
+	git := exec.CommandContext(ctx, tools["git"], "-C", filepath.Join(workspace, "zmk"), "rev-parse", "HEAD")
 	git.Env = env
 	out, err := git.CombinedOutput()
 	if err != nil || strings.TrimSpace(string(out)) != plugin.ZMKRevision {
 		return fmt.Errorf("native ZMK source revision does not match the plugin: %s (%v)", out, err)
 	}
 	if err = run("-I", "-B", "-m", "west", "--version"); err != nil {
-		return err
-	}
-	variant, err := project.Variant(p, plugin)
-	if err != nil {
 		return err
 	}
 	for _, target := range variant.Targets {
@@ -167,13 +187,13 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 		for i := 1; i < len(args) && args[i] != "--"; i++ {
 			switch args[i-1] {
 			case "-s":
-				args[i] = filepath.Join(workspace, "zmk", "app")
+				args[i] = filepath.ToSlash(filepath.Join(workspace, "zmk", "app"))
 			case "-d":
-				args[i] = filepath.Join(cache, args[i])
+				args[i] = filepath.ToSlash(filepath.Join(cache, args[i]))
 			}
 		}
 		args = append([]string{"-I", "-B", "-m", "west"}, args[1:]...)
-		args = append(args, "-DZephyr_DIR="+filepath.Join(workspace, "zephyr", "share", "zephyr-package", "cmake"), "-DPYTHON_EXECUTABLE="+python, "-DCMAKE_MAKE_PROGRAM="+filepath.Join(tools, "ninja"), "-DDTC="+filepath.Join(tools, "dtc"))
+		args = append(args, "-DZephyr_DIR="+filepath.ToSlash(filepath.Join(workspace, "zephyr", "share", "zephyr-package", "cmake")), "-DPYTHON_EXECUTABLE="+filepath.ToSlash(python), "-DCMAKE_MAKE_PROGRAM="+filepath.ToSlash(tools["ninja"]), "-DDTC="+filepath.ToSlash(tools["dtc"]))
 		// In Docker the generated config is the west manifest project, so Zephyr
 		// discovers its module automatically. Here the prepared workspace has a
 		// separate manifest: register the generated module explicitly.
@@ -194,8 +214,8 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 // No inherited PATH, Python, CMake, Zephyr or compiler settings. This isolates
 // dependencies, not process permissions: this is not a security sandbox.
 func nativeEnvironment(root, runtimeRoot, workspace, state string) []string {
-	return []string{
-		"PATH=" + filepath.Join(runtimeRoot, "bin"),
+	env := []string{
+		"PATH=" + strings.Join(nativeBinDirs(runtimeRoot), string(os.PathListSeparator)),
 		"LD_LIBRARY_PATH=" + filepath.Join(runtimeRoot, "lib"),
 		"HOME=" + filepath.Join(state, "home"),
 		"TMPDIR=" + filepath.Join(state, "tmp"),
@@ -204,13 +224,20 @@ func nativeEnvironment(root, runtimeRoot, workspace, state string) []string {
 		"LANG=C.UTF-8", "LC_ALL=C.UTF-8", "PYTHONNOUSERSITE=1", "PYTHONDONTWRITEBYTECODE=1",
 		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_OPTIONAL_LOCKS=0",
 		"WEST_CONFIG_SYSTEM=/dev/null", "WEST_CONFIG_GLOBAL=/dev/null",
-		"ZEPHYR_BASE=" + filepath.Join(workspace, "zephyr"),
+		"ZEPHYR_BASE=" + filepath.ToSlash(filepath.Join(workspace, "zephyr")),
 		"ZEPHYR_TOOLCHAIN_VARIANT=zephyr",
-		"ZEPHYR_SDK_INSTALL_DIR=" + filepath.Join(root, "sdk"),
+		"ZEPHYR_SDK_INSTALL_DIR=" + filepath.ToSlash(filepath.Join(root, "sdk")),
 		"CMAKE_GENERATOR=Ninja",
 		"CMAKE_BUILD_PARALLEL_LEVEL=2",
 		"CCACHE_DISABLE=1",
 	}
+	if runtime.GOOS == "windows" {
+		system := os.Getenv("SystemRoot")
+		// OS shell/runtime only, without inheriting developer-tool PATH entries.
+		env[0] += string(os.PathListSeparator) + filepath.Join(system, "System32")
+		env = append(env, "SystemRoot="+system, "WINDIR="+system, "COMSPEC="+filepath.Join(system, "System32", "cmd.exe"), "USERPROFILE="+filepath.Join(state, "home"), "LOCALAPPDATA="+filepath.Join(state, "cache"), "APPDATA="+filepath.Join(state, "config"), "TEMP="+filepath.Join(state, "tmp"), "TMP="+filepath.Join(state, "tmp"), "GIT_CONFIG_GLOBAL=NUL", "WEST_CONFIG_SYSTEM=NUL", "WEST_CONFIG_GLOBAL=NUL")
+	}
+	return env
 }
 
 func copyNativeTree(ctx context.Context, source, destination string) error {

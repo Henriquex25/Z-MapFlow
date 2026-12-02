@@ -86,6 +86,29 @@ func TestNativeEnvironmentDoesNotInheritHostTools(t *testing.T) {
 	}
 }
 
+func TestNativeRejectsBoardOutsideThinSDKBeforePreparingCache(t *testing.T) {
+	if (runtime.GOOS != "linux" && runtime.GOOS != "windows") || runtime.GOARCH != "amd64" {
+		t.Skip("native prototype preflight")
+	}
+	r, p := fixture(t)
+	d, _ := r.Get(p.PluginID)
+	plugin := d.Descriptor()
+	root := t.TempDir()
+	manifest := nativeBundle{Schema: 1, Platform: runtime.GOOS + "/amd64", ZMKRevision: plugin.ZMKRevision, ToolchainID: strings.Repeat("ab", 32), Boards: []string{"another_board"}}
+	data, _ := json.Marshal(manifest)
+	if err := os.WriteFile(filepath.Join(root, "bundle.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	cache := filepath.Join(t.TempDir(), "untouched")
+	err := (NativePrototypeProvider{BundleRoot: root, CacheRoot: cache}).Run(context.Background(), t.TempDir(), p, plugin, func(string) {})
+	if err == nil || !strings.Contains(err.Error(), "no support for board") {
+		t.Fatalf("unsupported board was not rejected: %v", err)
+	}
+	if _, err := os.Stat(cache); !os.IsNotExist(err) {
+		t.Fatal("unsupported board touched the cache", err)
+	}
+}
+
 func TestNativeArgsPreservePathsAndLiteralParameters(t *testing.T) {
 	r, p := fixture(t)
 	d, _ := r.Get(p.PluginID)
@@ -151,11 +174,10 @@ func TestNativeCancellationStopsDescendantsHoldingLogPipe(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", `trap 'kill "$child"; wait "$child"; exit 1' TERM; /usr/bin/setsid /bin/sleep 30 & child=$!; echo started; wait`)
-	configureNativeProcess(cmd)
 	started := make(chan struct{}, 1)
 	done := make(chan error, 1)
 	go func() {
-		done <- stream(cmd, func(line string) {
+		done <- nativeStream(cmd, func(line string) {
 			if line == "started" {
 				started <- struct{}{}
 			}

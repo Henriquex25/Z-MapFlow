@@ -117,6 +117,11 @@ func (DockerProvider) Run(ctx context.Context, dir string, p models.Project, plu
 	return nil
 }
 func stream(cmd *exec.Cmd, log func(string)) error {
+	return streamStarted(cmd, log, nil)
+}
+
+// afterStart attaches a suspended Windows process before it can spawn children.
+func streamStarted(cmd *exec.Cmd, log func(string), afterStart func() error) error {
 	reader, writer := io.Pipe()
 	cmd.Stdout = writer
 	cmd.Stderr = writer
@@ -124,6 +129,15 @@ func stream(cmd *exec.Cmd, log func(string)) error {
 		reader.Close()
 		writer.Close()
 		return err
+	}
+	if afterStart != nil {
+		if err := afterStart(); err != nil {
+			_ = cmd.Process.Kill()
+			reader.Close()
+			writer.Close()
+			_ = cmd.Wait()
+			return err
+		}
 	}
 	done := make(chan struct{})
 	go func() {

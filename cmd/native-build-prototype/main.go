@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 	"z-mapflow/internal/devices"
+	"z-mapflow/internal/devices/lily58"
+	"z-mapflow/internal/devices/silakka54"
 	"z-mapflow/internal/devices/soflev2"
 	"z-mapflow/internal/firmware"
 	"z-mapflow/internal/models"
@@ -27,11 +29,12 @@ func main() {
 }
 
 func run() error {
-	bundle := flag.String("bundle", "", "prepared native bundle (Linux amd64 prototype)")
+	bundle := flag.String("bundle", "", "prepared native bundle for the current Linux/Windows amd64 host")
 	work := flag.String("work", "", "private writable experiment directory, outside bundle")
 	cache := flag.String("cache", "", "optional native cache path without spaces; defaults to WORK/native-cache")
 	input := flag.String("project", "", "optional exported project JSON; default: synthetic Sofle fixture")
-	variant := flag.String("variant", "nice_nano_v2", "Sofle hardware variant for the synthetic fixture")
+	variant := flag.String("variant", "nice_nano_v2", "hardware variant for the synthetic fixture")
+	keyboard := flag.String("keyboard", "sofle_v2", "keyboard plugin for the synthetic fixture")
 	dongle := flag.Bool("status-sync", false, "enable status relay and portrait OLEDs on the synthetic fixture")
 	docker := flag.Bool("docker-baseline", false, "use the existing Docker provider for comparison")
 	flag.Parse()
@@ -42,12 +45,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	r, err := devices.NewRegistry(soflev2.NewDevice())
+	r, err := devices.NewRegistry(soflev2.NewDevice(), lily58.NewDevice(), silakka54.NewWirelessDevice())
 	if err != nil {
 		return err
 	}
 	s := project.Service{Root: filepath.Join(root, "fixture"), Registry: r}
-	p, err := s.New("sofle_v2")
+	p, err := s.New(*keyboard)
 	if err != nil {
 		return err
 	}

@@ -1,0 +1,62 @@
+name: Native firmware prototype
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/native-prototype.yml'
+      - 'scripts/native*'
+      - 'scripts/native-prototype/**'
+      - 'internal/firmware/native*'
+      - 'cmd/native-build-prototype/**'
+permissions:
+  contents: read
+concurrency:
+  group: native-prototype-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    name: Windows / private nRF52840 firmware toolchain
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      CGO_ENABLED: '0'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Check Windows process-tree cleanup and build standalone consumer
+        shell: pwsh
+        run: |
+          go test ./internal/firmware -run Native -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go build -o "$env:RUNNER_TEMP/native-probe.exe" ./cmd/native-build-prototype
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Assemble private tools, SDK and pinned source modules
+        shell: pwsh
+        run: |
+          python scripts/native_windows_bundle.py --root "$env:RUNNER_TEMP/zmn-producer"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compile with developer-tool PATH removed
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot/System32"
+          $env:PYTHONPATH = 'C:/deliberately-invalid-python'
+          $env:CMAKE_PREFIX_PATH = 'C:/deliberately-invalid-cmake'
+          $env:ZEPHYR_SDK_INSTALL_DIR = 'C:/deliberately-invalid-sdk'
+          & "$env:RUNNER_TEMP/native-probe.exe" --bundle "$env:RUNNER_TEMP/zmn-producer/bundle" --cache "$env:RUNNER_TEMP/zmn-cache" --work "$env:RUNNER_TEMP/consumer João" --variant nice_nano_v2_dongle --status-sync
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: native-windows-prototype-results
+          path: |
+            ${{ runner.temp }}/consumer João/builds/**/build.log
+            ${{ runner.temp }}/consumer João/builds/**/result.json
+            ${{ runner.temp }}/consumer João/builds/**/artifacts/*
+            ${{ runner.temp }}/zmn-producer/bundle/provenance/*
+          retention-days: 7

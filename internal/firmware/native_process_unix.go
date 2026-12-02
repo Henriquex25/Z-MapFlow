@@ -13,3 +13,8 @@ func configureNativeProcess(cmd *exec.Cmd) {
 	// termination and clean those groups instead of killing the supervisors first.
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
 }
+
+func nativeStream(cmd *exec.Cmd, log func(string)) error {
+	configureNativeProcess(cmd)
+	return stream(cmd, log)
+}
