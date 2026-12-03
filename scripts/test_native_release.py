@@ -154,7 +154,13 @@ class NativeReleaseTest(unittest.TestCase):
     @patch('native_release.subprocess.check_output')
     @patch('native_release.subprocess.run')
     def test_new_draft_is_private_prerelease_and_never_uploads_unlisted_files(self, run, check):
-        run.return_value = subprocess.CompletedProcess([], 1, '', 'HTTP 404: not found')
+        def request(args, **kwargs):
+            if args[:3] == ['gh', 'api', '--paginate']:
+                return subprocess.CompletedProcess(args, 0, '', '')
+            if args[:3] == ['gh', 'release', 'upload']:
+                return subprocess.CompletedProcess(args, 0, '', '')
+            return subprocess.CompletedProcess(args, 1, '', 'HTTP 404: not found')
+        run.side_effect = request
         def create(args, **kwargs):
             payload = json.loads(Path(args[-1]).read_text())
             self.assertIs(payload['draft'], True)
@@ -165,10 +171,23 @@ class NativeReleaseTest(unittest.TestCase):
         check.side_effect = create
         (self.output / 'unrelated-secret.txt').write_text('never upload')
         draft(self.output)
-        commands = [call.args[0] for call in run.call_args_list[1:]]
+        commands = [call.args[0] for call in run.call_args_list[2:]]
         self.assertTrue(commands)
         self.assertTrue(all(c[1:3] == ['release', 'upload'] and '--clobber' not in c for c in commands))
         self.assertFalse(any('unrelated-secret' in str(c) for c in commands))
+
+    @patch('native_release.subprocess.check_output')
+    @patch('native_release.subprocess.run')
+    def test_untagged_private_draft_is_found_without_creating_a_duplicate(self, run, check):
+        assets = [dict(name=a['name'], digest='sha256:' + a['sha256']) for a in self.plan['assets']]
+        for name in ['native-release-plan.json', 'native-environment-checksums.txt', 'REVIEW.md']:
+            assets.append(dict(name=name, digest='sha256:' + sha(self.output / name)))
+        release = json.loads(self.release(draft=True, html_url='https://example.org/draft', assets=assets))
+        run.side_effect = [subprocess.CompletedProcess([], 1, '', 'HTTP 404: not found'),
+                           subprocess.CompletedProcess([], 0, json.dumps(release) + '\n', '')]
+        draft(self.output)
+        self.assertEqual(run.call_count, 2)
+        check.assert_not_called()
 
     @patch('native_release.subprocess.check_output')
     def test_activation_requires_review_and_public_prerelease(self, check):

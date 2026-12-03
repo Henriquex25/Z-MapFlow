@@ -194,11 +194,27 @@ def draft(folder):
     plan = verify_plan(folder)
     endpoint = f'repos/{REPOSITORY}/releases/tags/{plan["tag"]}'
     previous = subprocess.run(["gh", "api", endpoint], capture_output=True, text=True)
+    release = None
     if previous.returncode == 0:
         release = json.loads(previous.stdout)
+    elif "HTTP 404" in previous.stderr:
+        # GitHub does not resolve an untagged draft through /releases/tags.
+        # Search authenticated release metadata before attempting creation.
+        query = '.[] | select(.tag_name == ' + json.dumps(plan["tag"]) + ') | @json'
+        listing = subprocess.run(["gh", "api", "--paginate", f"repos/{REPOSITORY}/releases?per_page=100", "--jq", query], capture_output=True, text=True)
+        if listing.returncode != 0:
+            raise ValueError("Unable to check private drafts; no draft was created")
+        matches = [json.loads(line) for line in listing.stdout.splitlines() if line.strip()]
+        if len(matches) > 1:
+            raise ValueError("Multiple releases use this tag; resolve drafts explicitly")
+        if matches:
+            release = matches[0]
+    else:
+        raise ValueError("Unable to check the existing release; no draft was created")
+    if release is not None:
         if not release.get("draft") or not release.get("prerelease") or release.get("target_commitish") != plan["commit"]:
             raise ValueError("Refusing to alter an existing published/different release")
-    elif "HTTP 404" in previous.stderr:
+    else:
         payload = dict(tag_name=plan["tag"], target_commitish=plan["commit"],
                        name="Integrated compiler packages (experimental)", draft=True,
                        prerelease=True, make_latest="false", body=(folder / "REVIEW.md").read_text(encoding="utf-8"))
@@ -209,8 +225,6 @@ def draft(folder):
             release = json.loads(subprocess.check_output(["gh", "api", "--method", "POST", f"repos/{REPOSITORY}/releases", "--input", str(payload_file)], text=True))
         finally:
             payload_file.unlink()
-    else:
-        raise ValueError("Unable to check the existing release; no draft was created")
     # No --clobber: even private candidate bytes are never silently replaced.
     existing = {a["name"]: a for a in release.get("assets", [])}
     names = [a["name"] for a in plan["assets"]] + ["native-release-plan.json", "native-environment-checksums.txt", "REVIEW.md"]
