@@ -10,6 +10,8 @@ Acompanhe a etapa e os logs no painel inferior. É possível editar enquanto uma
 
 As versões em desenvolvimento também oferecem **Configurações → Aplicativo → Compilador do firmware → Integrado (experimental)** para perfis nRF52840 compatíveis de Linux/Windows. Os pacotes ainda não foram publicados: o teste usa uma pasta de pacotes preparados correspondente ao catálogo do app. Consulte o [experimento de ambientes](../../native-environments). O histórico e o guia de flash identificam o compilador; trocar o ambiente pode recomendar atualizar todos os dispositivos, mas não exige por si só uma limpeza de pareamento.
 
+Se o Docker não estiver instalado ou o daemon estiver inacessível, o painel de compilação exibe uma orientação curta. Para um projeto compatível, **Configurações do compilador** abre **Configurações → Aplicativo** para escolher **Integrado (experimental)**. O aviso não troca o método nem baixa ferramentas automaticamente; o diagnóstico fica em **Detalhes técnicos**.
+
 ## Exportação
 
 Após sucesso, use **Exportar firmware** e escolha uma pasta. Um toast confirma a exportação concluída e informa o destino. Cancelar o seletor não exibe sucesso.

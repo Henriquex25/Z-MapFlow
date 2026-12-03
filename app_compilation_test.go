@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -82,6 +83,56 @@ func TestCompilerDownloadCancellationPrecedesProjectSaveAndWindowsDefaultsNo(t *
 	options, yes = a.compilerDownloadQuestion("linux", pack)
 	if yes != "Baixar e compilar" || options.DefaultButton != "Cancelar" {
 		t.Fatal(options, yes)
+	}
+}
+
+func TestRestoredUnsupportedProjectCannotUsePreviouslySelectedIntegratedCompiler(t *testing.T) {
+	root := t.TempDir()
+	a := compilerApp(t, root)
+	p, err := a.projects.New("lily58")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ExtraConfig = "CONFIG_ZMK_STUDIO=y"
+	saved, err := a.projects.Save(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(filepath.Join(root, "project.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The editor temporarily removes Studio without saving the project, then
+	// independently persists the application-level compiler preference.
+	editor := saved
+	editor.ExtraConfig = ""
+	if err = a.SetCompilationProvider("native", editor); err != nil {
+		t.Fatal(err)
+	}
+	reopened := compilerApp(t, root)
+	loaded, err := reopened.LoadProject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := reopened.GetCompilationStatus(loaded.Project)
+	if err != nil || state.Provider != "native" || !strings.Contains(state.Unsupported, "Studio") {
+		t.Fatal(state, err)
+	}
+	if _, err = reopened.StartBuild(); err == nil || !strings.Contains(err.Error(), "Studio") {
+		t.Fatal("restored project bypassed native validation", err)
+	}
+	if _, err = reopened.SaveAndBuild(loaded.Project); err == nil || !strings.Contains(err.Error(), "Studio") {
+		t.Fatal("save/build bypassed native validation", err)
+	}
+	if reopened.GetBuildStatus() != nil {
+		t.Fatal("an incompatible compiler or fallback was started")
+	}
+	after, err := os.ReadFile(filepath.Join(root, "project.json"))
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("blocked build changed the saved configuration", err)
+	}
+	if err = reopened.SetCompilationProvider("docker", loaded.Project); err != nil {
+		t.Fatal("explicit Docker selection was blocked", err)
 	}
 }
 

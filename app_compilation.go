@@ -132,7 +132,7 @@ func (a *App) StartEnvironmentAction(action string, p models.Project, fromFolder
 	}
 	directory := ""
 	if fromFolder {
-		directory, err = runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: a.tr("Choose prepared compiler packages")})
+		directory, err = runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: a.tr("Choose compiler package folder")})
 		if err != nil || directory == "" {
 			return err
 		}

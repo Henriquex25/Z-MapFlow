@@ -1237,6 +1237,28 @@ select:disabled {
   border-top: 1px solid var(--border);
   padding: 3px 0;
 }
+.docker-recovery {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.docker-recovery .notice {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.docker-recovery .notice p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.docker-recovery summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+}
+.docker-recovery details p {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
 .build-panel .btn {
   min-height: 26px;
   padding: 2px 8px;
@@ -2218,6 +2240,89 @@ select:disabled {
 .app-preferences a {
   color: #a899ff;
   font-size: 12px;
+}
+
+.compilation-settings,
+.compiler-environment {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.compilation-settings :where(h3, p, dl, dd) {
+  margin: 0;
+}
+.compiler-status,
+.compiler-metrics dt,
+.compiler-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.compiler-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.compiler-metrics > div {
+  flex: 1 1 145px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--field-background);
+}
+.compiler-metrics dt {
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+  min-height: 22px;
+  gap: 6px;
+}
+.compiler-metrics dd {
+  margin-top: 4px;
+  font-size: var(--type-heading);
+  font-weight: 500;
+}
+.compiler-actions {
+  flex-wrap: wrap;
+}
+.compiler-details {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.compiler-details > summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+.compiler-details-content {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+}
+.compiler-identity {
+  display: grid;
+  gap: 8px;
+  font-size: var(--type-caption);
+}
+.compiler-identity > div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.compiler-identity dt {
+  flex: 0 0 150px;
+  color: var(--text-muted);
+}
+.compiler-identity dd {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.compiler-progress {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.compiler-progress progress {
+  width: 100%;
+  accent-color: var(--accent);
 }
 
 .connection-topology {

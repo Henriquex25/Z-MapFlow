@@ -64,10 +64,17 @@ it("keeps compiler preferences separate from project edits and explains unpublis
   expect(select).toHaveValue("docker");
   fireEvent.change(select, { target: { value: "native" } });
   expect(await screen.findByText("Compiler not installed")).toBeVisible();
-  expect(screen.getByText(/Packages are not published yet/)).toBeVisible();
-  expect(screen.getByText(/Download: 607 MiB/)).toBeVisible();
+  expect(screen.getByText(/Automatic download is not available in this prototype/)).toBeVisible();
+  expect(screen.getByText("607 MiB")).toBeVisible();
+  expect(screen.queryByText(/Docker remains the default/)).not.toBeInTheDocument();
+  const details = screen.getByText("Compiler details").closest("details")!;
+  expect(details).not.toHaveAttribute("open");
+  expect(screen.getByText("catalog")).not.toBeVisible();
+  fireEvent.click(screen.getByText("Compiler details"));
+  expect(details).toHaveAttribute("open");
+  expect(screen.getByText("catalog")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Download and prepare" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Install from prepared folder" }));
+  fireEvent.click(screen.getByRole("button", { name: "Install local packages" }));
   await waitFor(() =>
     expect(api.environmentAction).toHaveBeenCalledWith(
       "install",
@@ -97,7 +104,7 @@ it("shows byte progress, prevents competing operations and cancels preparation",
     await screen.findByRole("progressbar", { name: "Environment preparation" }),
   ).toHaveAttribute("value", String(50 * (1 << 20)));
   expect(screen.getByRole("combobox", { name: "Build method" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Install from prepared folder" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Install local packages" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Environment preparation cancelled.");
   expect(api.cancelEnvironmentAction).toHaveBeenCalledTimes(1);
@@ -186,4 +193,46 @@ it("recovers from a temporary status failure without keeping a stale error", asy
     { timeout: 2000 },
   );
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("offers automatic package installation without a folder picker when packages are published", async () => {
+  state.provider = "native";
+  state.package!.published = true;
+  render(<CompilationSettings />);
+  await screen.findByText("Compiler not installed");
+  expect(screen.queryByRole("button", { name: "Install local packages" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Automatic download is not available/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Download and prepare" }));
+  await waitFor(() =>
+    expect(api.environmentAction).toHaveBeenCalledWith(
+      "install",
+      useKeyboardStore.getState().project,
+      false,
+    ),
+  );
+});
+
+it("requires a compatible method when reopening an unsupported project with an integrated preference", async () => {
+  state.provider = "native";
+  state.package = undefined;
+  state.unsupported =
+    "The integrated compiler does not yet support ZMK Studio or nanopb builds. Use Docker.";
+  const before = JSON.stringify(useKeyboardStore.getState().project);
+  render(<CompilationSettings />);
+  const option = await screen.findByRole("option", { name: "Choose a compatible build method" });
+  const select = screen.getByRole("combobox", { name: "Build method" });
+  expect(select).toHaveValue("");
+  expect(select).toHaveAttribute("aria-invalid", "true");
+  expect(option).toBeDisabled();
+  expect(screen.getByRole("option", { name: "Integrated (experimental)" })).toBeDisabled();
+  expect(select).toHaveAccessibleDescription(state.unsupported);
+  expect(api.setCompilationProvider).not.toHaveBeenCalled();
+  expect(JSON.stringify(useKeyboardStore.getState().project)).toBe(before);
+  fireEvent.change(select, { target: { value: "docker" } });
+  await waitFor(() => expect(select).toHaveValue("docker"));
+  expect(select).not.toHaveAttribute("aria-invalid");
+  expect(api.setCompilationProvider).toHaveBeenCalledWith(
+    "docker",
+    useKeyboardStore.getState().project,
+  );
 });

@@ -212,6 +212,7 @@ export namespace firmware {
 	    }
 	}
 	export class Build {
+	    failureCode?: string;
 	    environment?: Environment;
 	    preparation?: nativeenv.Progress;
 	    fingerprints?: Record<string, string>;
@@ -233,6 +234,7 @@ export namespace firmware {
 
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.failureCode = source["failureCode"];
 	        this.environment = this.convertValues(source["environment"], Environment);
 	        this.preparation = this.convertValues(source["preparation"], nativeenv.Progress);
 	        this.fingerprints = source["fingerprints"];

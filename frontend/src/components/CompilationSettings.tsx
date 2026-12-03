@@ -4,6 +4,7 @@ import { useKeyboardStore } from "../store/useKeyboardStore";
 import type { CompilationState } from "../types/keyboard";
 import { localizeMessage, tr, useLocale } from "../i18n";
 
+import { HelpTip } from "./HelpTip";
 import { formatBytes, preparationLabel } from "../utils/compiler";
 
 export function CompilationSettings() {
@@ -62,63 +63,92 @@ export function CompilationSettings() {
   const pack = state?.package;
   const installed = state?.store.profiles?.find((p) => p.id === pack?.id);
   const busy = pending || !!state?.busy;
+  const incompatiblePreference = state?.provider === "native" && !!state.unsupported;
   const progress = state?.operation.progress;
   const toolBytes = state?.store.components?.reduce((total, c) => total + c.unpackedBytes, 0) ?? 0;
   return (
     <section className="resource-card compilation-settings" aria-labelledby="compiler-title">
-      <h3 id="compiler-title">{tr("Firmware compiler")}</h3>
-      <label className="form-label mt-3">
+      <h3 id="compiler-title" tabIndex={-1}>
+        {tr("Firmware compiler")}
+      </h3>
+      <label className="form-label">
         {tr("Build method")}
         <select
           className="field"
           disabled={!state || busy}
-          value={state?.provider ?? "docker"}
+          aria-describedby={state?.unsupported ? "compiler-unavailable-reason" : undefined}
+          aria-invalid={incompatiblePreference || undefined}
+          value={incompatiblePreference ? "" : (state?.provider ?? "docker")}
           onChange={(e) => {
             const provider = e.target.value;
             if (project) void run(() => api.setCompilationProvider(provider, project));
           }}
         >
+          {incompatiblePreference && (
+            <option value="" disabled>
+              {tr("Choose a compatible build method")}
+            </option>
+          )}
           <option value="docker">Docker</option>
           <option value="native" disabled={!!state?.unsupported}>
             {tr("Integrated (experimental)")}
           </option>
         </select>
       </label>
-      <p className="hint mt-2">
-        {tr("This choice is saved on this computer. Docker remains the default.")}
-      </p>
-      {state?.unsupported && <p className="hint">{localizeMessage(state.unsupported)}</p>}
+      {state?.unsupported && (
+        <p className="notice" id="compiler-unavailable-reason" role="status">
+          {localizeMessage(state.unsupported)}
+        </p>
+      )}
       {state?.provider === "native" && pack && (
-        <>
-          <p className="hint mt-3">
-            {tr(
-              "Download: {0} · Installed tools: about {1}. Downloaded once and reused offline.",
-              formatBytes(pack.downloadBytes),
-              formatBytes(pack.unpackedBytes),
-            )}
-          </p>
-          <p className="hint">
-            {tr(
-              "Preparation and build caches require additional disk space. No global tools are installed.",
-            )}
-          </p>
-          {!pack.published && (
-            <p className="notice">
-              {tr(
-                "Packages are not published yet. Use a prepared package folder to test this experimental compiler.",
-              )}
-            </p>
-          )}
-          <p className="hint">
-            ZMK {pack.zmkRevision.slice(0, 12)} · {tr("Environment")} {pack.id.slice(0, 12)}
-          </p>
-          <p role="status">
+        <div className="compiler-environment">
+          <strong className="compiler-status" role="status">
+            <span
+              className={`status-dot ${installed?.state === "ready" ? "success" : "idle"}`}
+              aria-hidden="true"
+            />
             {installed
               ? tr(installed.state === "ready" ? "Compiler installed" : "Compiler needs repair")
               : tr("Compiler not installed")}
-          </p>
-          <div className="flex gap-2 flex-wrap mt-3">
-            {pack.published && (
+          </strong>
+          <dl className="compiler-metrics">
+            {!installed && (
+              <>
+                <div>
+                  <dt>{tr("Initial download")}</dt>
+                  <dd>{formatBytes(pack.downloadBytes)}</dd>
+                </div>
+                <div>
+                  <dt>
+                    {tr("Space for tools")}{" "}
+                    <HelpTip text={tr("Build files need additional disk space.")} />
+                  </dt>
+                  <dd>~{formatBytes(pack.unpackedBytes)}</dd>
+                </div>
+              </>
+            )}
+            {(installed || toolBytes > 0) && (
+              <div>
+                <dt>{tr("Tools on disk")}</dt>
+                <dd>{formatBytes(toolBytes)}</dd>
+              </div>
+            )}
+            {(installed || state.store.cacheBytes > 0) && (
+              <div>
+                <dt>{tr("Build cache")}</dt>
+                <dd>{formatBytes(state.store.cacheBytes)}</dd>
+              </div>
+            )}
+          </dl>
+          {!pack.published && !installed && (
+            <p className="notice">
+              {tr(
+                "Automatic download is not available in this prototype. Use local packages to test.",
+              )}
+            </p>
+          )}
+          <div className="compiler-actions">
+            {pack.published ? (
               <button
                 className="btn primary"
                 disabled={busy}
@@ -126,14 +156,15 @@ export function CompilationSettings() {
               >
                 {tr(installed ? "Repair compiler" : "Download and prepare")}
               </button>
+            ) : (
+              <button
+                className={`btn ${!installed ? "primary" : ""}`}
+                disabled={busy}
+                onClick={() => action(installed ? "repair" : "install", true)}
+              >
+                {tr("Install local packages")}
+              </button>
             )}
-            <button
-              className="btn"
-              disabled={busy}
-              onClick={() => action(installed ? "repair" : "install", true)}
-            >
-              {tr("Install from prepared folder")}
-            </button>
             <button className="btn" disabled={busy || !installed} onClick={() => action("verify")}>
               {tr("Verify compiler")}
             </button>
@@ -154,13 +185,33 @@ export function CompilationSettings() {
               {tr("Remove compiler")}
             </button>
           </div>
-          <p className="hint mt-3">
-            {tr(
-              "Stored tools: {0} · Cache: {1}",
-              formatBytes(toolBytes),
-              formatBytes(state.store.cacheBytes),
-            )}
-          </p>
+          <details className="compiler-details">
+            <summary>{tr("Compiler details")}</summary>
+            <div className="compiler-details-content">
+              <p className="hint">
+                {tr("The app manages the installation folder. Packages are reused offline.")}
+              </p>
+              {!pack.published && (
+                <p className="hint">
+                  {tr("Manual package selection is only needed for this prototype.")}
+                </p>
+              )}
+              <dl className="compiler-identity">
+                <div>
+                  <dt>ZMK</dt>
+                  <dd>{pack.zmkRevision}</dd>
+                </div>
+                <div>
+                  <dt>{tr("Environment")}</dt>
+                  <dd>{pack.id}</dd>
+                </div>
+                <div>
+                  <dt>{tr("Toolchain")}</dt>
+                  <dd>{pack.toolchainId}</dd>
+                </div>
+              </dl>
+            </div>
+          </details>
           {!!state.store.pendingWorkspaces && (
             <p className="hint">
               {tr(
@@ -168,10 +219,10 @@ export function CompilationSettings() {
               )}
             </p>
           )}
-        </>
+        </div>
       )}
       {state?.operation.status === "running" && (
-        <div className="mt-3" role="status">
+        <div className="compiler-progress" role="status">
           <p>
             {preparationLabel(progress?.stage ?? "")}{" "}
             {progress?.component && `· ${progress.component}`}
@@ -200,17 +251,17 @@ export function CompilationSettings() {
         </div>
       )}
       {state?.operation.status === "success" && (
-        <p className="hint mt-3" role="status">
+        <p className="hint" role="status">
           {tr("Environment operation completed.")}
         </p>
       )}
       {state?.operation.error && (
-        <p className="text-rose-300 mt-3" role="alert">
+        <p className="text-rose-300" role="alert">
           {localizeMessage(state.operation.error)}
         </p>
       )}
       {(error || loadError) && (
-        <p className="text-rose-300 mt-3" role="alert">
+        <p className="text-rose-300" role="alert">
           {localizeMessage(error || loadError)}
         </p>
       )}

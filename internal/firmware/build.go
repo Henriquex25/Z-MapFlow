@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -29,6 +30,7 @@ type Artifact struct {
 	SHA256   string `json:"sha256"`
 }
 type Build struct {
+	FailureCode  string              `json:"failureCode,omitempty"`
 	Environment  *Environment        `json:"environment,omitempty"`
 	Preparation  *nativeenv.Progress `json:"preparation,omitempty"`
 	Fingerprints map[string]string   `json:"fingerprints,omitempty"`
@@ -51,11 +53,15 @@ type Provider interface {
 }
 type DockerProvider struct{}
 
+type dockerUnavailableError struct{ error }
+
+func (e *dockerUnavailableError) Unwrap() error { return e.error }
+
 func (DockerProvider) Run(ctx context.Context, dir string, p models.Project, plugin models.Plugin, log func(string)) error {
 	preflight, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	if out, err := hostcmd.CommandContext(preflight, "docker", "info", "--format", "{{.OSType}}").CombinedOutput(); err != nil {
-		return fmt.Errorf("Docker indisponível. Inicie o Docker e confira o acesso do seu usuário: %s (%w)", strings.TrimSpace(string(out)), err)
+		return &dockerUnavailableError{fmt.Errorf("Docker indisponível. Inicie o Docker e confira o acesso do seu usuário: %s (%w)", strings.TrimSpace(string(out)), err)}
 	} else if strings.TrimSpace(string(out)) != "linux" {
 		return fmt.Errorf("Docker must use Linux containers. In Docker Desktop, switch to Linux containers and try again.")
 	}
@@ -365,6 +371,11 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, provider P
 		if ctx.Err() != nil {
 			b.Status = "cancelled"
 			b.Error = "Compilação cancelada ou tempo limite excedido."
+		} else {
+			var unavailable *dockerUnavailableError
+			if errors.As(err, &unavailable) {
+				b.FailureCode = "docker-unavailable"
+			}
 		}
 	}
 	if e := storage.AtomicJSON(filepath.Join(dir, "result.json"), b); e != nil {

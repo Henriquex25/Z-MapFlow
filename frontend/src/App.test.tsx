@@ -819,3 +819,52 @@ it("uses the lower palette to fill a key inspector parameter without replacing i
   expect(getProject().layout.layers[0].keys[0].code).toBe("&kp C");
   expect(screen.getByRole("dialog", { name: "Edit key binding" })).toBeVisible();
 });
+
+it("opens Application compiler settings from Docker recovery without changing the project", async () => {
+  const f = fixture();
+  vi.mocked(api.status).mockResolvedValue({
+    id: "docker-failure",
+    pluginId: f.project.pluginId,
+    variantId: f.project.variantId,
+    revision: f.project.revision,
+    status: "failed",
+    stage: "finished",
+    startedAt: "",
+    finishedAt: "",
+    error: "Docker missing",
+    failureCode: "docker-unavailable",
+    logs: [],
+    artifacts: [],
+  });
+  vi.mocked(api.compilationStatus).mockResolvedValue({
+    busy: false,
+    provider: "docker",
+    environmentId: "",
+    package: {
+      id: "catalog",
+      platform: "linux/amd64",
+      zmkRevision: "revision",
+      boards: [],
+      toolchainId: "tools",
+      published: true,
+      source: { url: "https://example.invalid/catalog", sha256: "catalog" },
+      downloadBytes: 10,
+      unpackedBytes: 20,
+    },
+    store: { profiles: [], components: [], cacheBytes: 0, pendingWorkspaces: 0 },
+    operation: { action: "", status: "", error: "", progress: { stage: "", bytes: 0, total: 0 } },
+  });
+  render(<App />);
+  const button = await screen.findByRole("button", { name: "Compiler settings" });
+  const before = JSON.stringify(useKeyboardStore.getState().project);
+  fireEvent.click(button);
+  expect(screen.getByRole("tab", { name: "Application" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("heading", { name: "Firmware compiler" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("tab", { name: "Keyboard and firmware" }));
+  fireEvent.click(screen.getByRole("button", { name: "Compiler settings" }));
+  expect(screen.getByRole("tab", { name: "Application" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("heading", { name: "Firmware compiler" })).toHaveFocus();
+  expect(JSON.stringify(useKeyboardStore.getState().project)).toBe(before);
+  expect(api.save).not.toHaveBeenCalled();
+  expect(api.saveAndBuild).not.toHaveBeenCalled();
+});

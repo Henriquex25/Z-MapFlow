@@ -13,6 +13,7 @@ export function sameBuild(a: Build | null, b: Build | null) {
     a.startedAt === b.startedAt &&
     a.finishedAt === b.finishedAt &&
     a.error === b.error &&
+    a.failureCode === b.failureCode &&
     JSON.stringify(a.preparation) === JSON.stringify(b.preparation) &&
     JSON.stringify(a.environment) === JSON.stringify(b.environment) &&
     (a.logs?.length ?? 0) === (b.logs?.length ?? 0) &&
