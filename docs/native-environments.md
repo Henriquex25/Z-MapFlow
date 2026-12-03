@@ -31,6 +31,26 @@ This verifies input hashes/sizes, stages flat platform-specific asset names, pre
 
 Before distribution, retain the exact staged bytes, review notices/licensing and provenance, review and embed its catalog pin, validate clean Windows/Linux installations and obtain hardware feedback. Producer archives are not promised byte-reproducible across runs; never silently replace bytes under an existing reviewed pin. Publish environments as a separate **prerelease**, so they do not become the latest app update. Mark an embedded entry published only after its assets are available and validated. Staging does not authorize publication.
 
+### Prepare the automatic-download distribution
+
+Use the **retained, reviewed** Linux and Windows distributions matching the embedded registry, rather than newly generated archives with different pins:
+
+```sh
+python3 scripts/native_notices.py REVIEWED_LINUX_DIRECTORY
+python3 scripts/native_notices.py REVIEWED_WINDOWS_DIRECTORY
+python3 scripts/native_release.py prepare \
+  REVIEWED_LINUX_DIRECTORY REVIEWED_WINDOWS_DIRECTORY \
+  --output NEW_RELEASE_CANDIDATE_DIRECTORY --commit FULL_REVIEWED_COMMIT_SHA
+```
+
+Notice collection reads the archives without modifying them and writes platform-specific third-party metadata and notice files. These inventories report shipped material; reviewing corresponding sources and redistribution requirements remains necessary before publication. Existing inventory outputs are preserved rather than silently replaced.
+
+Preparation checks the embedded entries, catalog pins, component hashes/sizes, platform coverage and toolchain provenance. It copies the exact assets into a separate candidate directory with checksums, a release plan and a review checklist. It does not change the app registry, create a tag or publish anything. The candidate should remain on a disk with room for approximately 1.4 GiB of compressed Linux/Windows packages.
+
+After review, `native_release.py draft NEW_RELEASE_CANDIDATE_DIRECTORY` can explicitly upload a **private prerelease draft**. The command never publishes it, never marks it Latest, never clobbers assets and refuses an existing published or different release. Publication requires separate author instruction. Only listed package assets and review documents are uploaded.
+
+After the reviewed prerelease has been published, record the completed notice/source review in the plan. `native_release.py activate NEW_RELEASE_CANDIDATE_DIRECTORY --output NEW_PROPOSED_REGISTRY.json` verifies the public prerelease identity, remote asset digests and anonymous HTTPS catalog downloads against the retained pins. It writes a **new proposed registry**, preserving the app source. Review that change separately before enabling downloads in an app build. A private draft cannot serve anonymous desktop installations.
+
 ## Package installation and reuse
 
 `internal/nativeenv` installs the three existing component archives from a catalog whose SHA-256 must be supplied by a trusted caller. It checks catalog compatibility, descriptor hashes, provenance identity, archive hashes and declared sizes before publishing an environment. The desktop supplies embedded pins; standalone callers must establish their own trusted pin. A checksum from the same untrusted location does not establish authenticity. HTTPS is required. Literal loopback HTTP is an explicit developer-test option only, including on redirects.
@@ -113,6 +133,10 @@ Owner-bound journals and separate OS leases protect external workspaces. After a
 The Go tests cover offline reuse, component sharing across versions, failed-upgrade preservation, hash corruption/targeted repair, resumed/cancelled downloads, metadata/board/platform rejection, unsafe archives, cache cleanup, portable moves, cross-process leases and crash cleanup. The Windows workflow runs native manager tests, assembles/downloads real Windows components and compiles using private developer tools.
 
 Desktop coverage adds local preference persistence, unsupported profiles, unpublished package restrictions, prepared-folder install/repair/removal, cancellation before saving a revision, environment provenance, legacy history compatibility and advice after compiler changes. UI tests cover byte progress, cancellation, confirmation, partial-install cleanup and native dialog language ordering. A real Linux desktop API test installed a prepared folder and generated two Lily58 UF2s: 215.82 s compilation, 302.04 s including the local install. This does not measure an Internet download. Chromium checks in English/Portuguese at 1440/900px found no horizontal overflow. Windows desktop API and full app CI are retained on the draft PR; hardware and clean end-user machines remain separate tests.
+
+`TestDesktopIntegratedDownloadBuild` exercises a fresh installation through the real desktop build API: a local HTTPS fixture serves the exact component bytes, the first-build consent is accepted, three archives are downloaded once, and two valid Lily58 UF2s are generated. After stopping the server, a reopened app service reuses the environment without a local-package directory. The Linux run took 326.14 s including transfer, extraction and compilation; local HTTPS throughput is not an Internet-download benchmark. Windows CI exercises this same automatic-download path with its own produced packages in an isolated service. Production entries remain unpublished until the separate distribution review and activation are complete.
+
+Distribution tests cover corrupt/changed assets, provenance mismatch, incomplete platform/asset lists, unsafe notice inputs, preservation of existing outputs, draft-only uploads, remote-release mismatches and anonymous catalog verification. They use synthetic archives and mocked release APIs; ordinary tests never upload or publish anything.
 
 For a real package lifecycle test:
 

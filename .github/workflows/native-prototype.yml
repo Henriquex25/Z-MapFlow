@@ -45,6 +45,8 @@ jobs:
       - name: Check Windows process-tree cleanup and build standalone consumer
         shell: pwsh
         run: |
+          python -m unittest discover -s scripts -p 'test_native_release.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test ./internal/nativeenv -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test ./internal/firmware -run Native -v
@@ -68,13 +70,15 @@ jobs:
         run: |
           python scripts/native_distribution.py "$env:RUNNER_TEMP/zmn-components" "$env:RUNNER_TEMP/native-distribution" --tag native-env-2026-12-02
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/native_notices.py "$env:RUNNER_TEMP/native-distribution"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:ZMAPFLOW_NATIVE_PREPARED = "$env:RUNNER_TEMP/native-distribution"
           $env:ZMAPFLOW_NATIVE_TEST_ROOT = "$env:RUNNER_TEMP/desktop-native"
           # This job exercises the Go desktop API without launching a webview.
           # Full frontend production assets are built by the normal App CI.
           New-Item -ItemType Directory -Force frontend/dist | Out-Null
           Set-Content frontend/dist/native-api-test.txt 'Headless desktop API integration test'
-          go test . -run '^TestDesktopIntegratedBuild$' -v -count=1 -timeout 25m
+          go test . -run '^TestDesktopIntegratedDownloadBuild$' -v -count=1 -timeout 25m
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

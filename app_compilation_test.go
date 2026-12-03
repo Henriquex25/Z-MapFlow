@@ -5,9 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"z-mapflow/internal/compilation"
@@ -139,6 +143,14 @@ func TestRestoredUnsupportedProjectCannotUsePreviouslySelectedIntegratedCompiler
 // Explicit integration test only: no personal app data, Docker, release or USB
 // writes. CI injects the package it just produced; regular tests use fixed pins.
 func TestDesktopIntegratedBuild(t *testing.T) {
+	testDesktopIntegratedBuild(t, false)
+}
+
+func TestDesktopIntegratedDownloadBuild(t *testing.T) {
+	testDesktopIntegratedBuild(t, true)
+}
+
+func testDesktopIntegratedBuild(t *testing.T, download bool) {
 	prepared := os.Getenv("ZMAPFLOW_NATIVE_PREPARED")
 	if prepared == "" {
 		t.Skip("set ZMAPFLOW_NATIVE_PREPARED to a staged package folder")
@@ -156,19 +168,48 @@ func TestDesktopIntegratedBuild(t *testing.T) {
 	if err = json.Unmarshal(data, &pack); err != nil {
 		t.Fatal(err)
 	}
+	var network *httptest.Server
+	var requestsMu sync.Mutex
+	requests := map[string]int{}
+	if download {
+		original, err := url.Parse(pack.Source.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files := http.FileServer(http.Dir(prepared))
+		network = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requestsMu.Lock()
+			requests[r.URL.Path]++
+			requestsMu.Unlock()
+			files.ServeHTTP(w, r)
+		}))
+		defer network.Close()
+		pack.Source.URL = network.URL + "/" + filepath.Base(original.Path)
+		pack.Published = true
+		a.compiler.Environment.Client = network.Client()
+	}
 	a.compiler.Packages = []compilation.EnvironmentPackage{pack}
 	p, err := a.projects.New("lily58")
 	if err != nil {
 		t.Fatal(err)
 	}
 	d, _ := a.registry.Get(p.PluginID)
-	if err = a.compiler.Run(a.ctx, "install", prepared, p, d.Descriptor()); err != nil {
-		t.Fatal(err)
+	if !download {
+		if err = a.compiler.Run(a.ctx, "install", prepared, p, d.Descriptor()); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err = a.SetCompilationProvider("native", p); err != nil {
 		t.Fatal(err)
 	}
 	started := time.Now()
+	consentCount := 0
+	if download {
+		a.downloadConfirmation = func(options runtime.MessageDialogOptions) (string, error) {
+			consentCount++
+			return options.Buttons[0], nil
+		}
+	}
 	saved, err := a.SaveAndBuild(p)
 	if err != nil {
 		t.Fatal(err)
@@ -189,6 +230,45 @@ func TestDesktopIntegratedBuild(t *testing.T) {
 	b := a.GetBuildStatus()
 	if b == nil || b.Status != "success" {
 		t.Fatalf("build failed: %+v", b)
+	}
+	if download {
+		if consentCount != 1 {
+			t.Fatalf("first download consent count: %d", consentCount)
+		}
+		requestsMu.Lock()
+		archives := 0
+		for name, count := range requests {
+			if strings.HasSuffix(name, ".tar.gz") {
+				archives++
+				if count != 1 {
+					t.Errorf("archive fetched %d times: %s", count, name)
+				}
+			}
+		}
+		if archives != 3 {
+			t.Errorf("expected three archive downloads, got %d", archives)
+		}
+		t.Logf("HTTPS requests: %v", requests)
+		requestsMu.Unlock()
+		// An installed environment must remain usable without contacting the
+		// host again or keeping any local-package preference.
+		network.Close()
+		reopened := compilerApp(t, root)
+		reopened.compiler.Packages = []compilation.EnvironmentPackage{pack}
+		provider, _, installed, err := reopened.compiler.Provider(saved, d.Descriptor())
+		if err != nil || !installed || provider == nil {
+			t.Fatal("offline reuse failed", installed, err)
+		}
+		preferences, err := os.ReadFile(filepath.Join(root, "compilation.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var settings struct {
+			LocalDirectories map[string]string `json:"localDirectories"`
+		}
+		if err = json.Unmarshal(preferences, &settings); err != nil || len(settings.LocalDirectories) != 0 {
+			t.Fatal("automatic installation retained a local-package folder", err)
+		}
 	}
 	if b.Environment == nil || b.Environment.CatalogID != pack.ID || b.Environment.ToolchainID != pack.ToolchainID || len(b.Environment.Components) != 3 || b.Revision != saved.Revision || len(b.Artifacts) != 2 {
 		t.Fatalf("wrong build provenance: %+v", b)

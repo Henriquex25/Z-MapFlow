@@ -10,6 +10,8 @@ Follow the current stage and logs in the bottom panel. You may keep editing duri
 
 Development builds also expose **Settings → Application → Firmware compiler → Integrated (experimental)** for supported Linux/Windows nRF52840 profiles. Packages are currently unpublished: use a matching prepared package folder for testing. See the [native environment experiment](../native-environments). Build history and the flash guide identify the selected compiler; changing compiler environments can recommend updating all devices, but does not itself require a pairing reset.
 
+Once reviewed packages are published and enabled in the app, the integrated method will offer automatic preparation, including a size prompt before the first build. The app manages the installation folder and reuses the tools on later builds; selecting a prepared folder belongs to the current prototype only.
+
 If Docker is not installed or its daemon cannot be reached, the build panel shows a short recovery message. For a compatible project, **Compiler settings** opens **Settings → Application** so you can choose **Integrated (experimental)**. The app never switches methods or downloads tools from this hint automatically; diagnostics remain under **Technical details**.
 
 ## Export
