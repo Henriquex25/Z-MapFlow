@@ -110,3 +110,19 @@ def curate(bundle, archives, dtc_archive, dtc_url, dtc_sha256, library=None):
         schema=1, originalPublisherPackages=list(ORIGINAL_PACKAGES), producerOnlyPackages=producer_only,
         note='Original upstream archives are acquired by the desktop; they are not release assets.'), indent=2) + '\n', encoding='utf-8')
     return parts
+
+
+if __name__ == '__main__':
+    import argparse
+    import os
+    from contextlib import nullcontext
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bundle', required=True, type=Path)
+    parser.add_argument('--inputs', required=True, type=Path)
+    parser.add_argument('--zstd-library')
+    args = parser.parse_args()
+    inputs = json.loads(args.inputs.read_text(encoding='utf-8'))
+    archives = {name: (value['url'], value['sha256'], Path(value['path'])) for name, value in inputs['archives'].items()}
+    search = os.add_dll_directory(str(Path(args.zstd_library).parent)) if os.name == 'nt' and args.zstd_library else nullcontext()
+    with search:
+        curate(args.bundle, archives, Path(inputs['dtc']['path']), inputs['dtc']['url'], inputs['dtc']['sha256'], args.zstd_library)

@@ -10,12 +10,13 @@ from pathlib import Path
 import platform
 import shutil
 import subprocess
+import sys
 import zipfile
 
 from native_bundle_prototype import download, extract, command, PYTHON_PACKAGES, write_manifest
 from native_minimal_bundle import build_minimal, components, logical_size, PROFILE
 from native_package_info import fetch, locked_packages
-from native_windows_runtime import curate, ORIGINAL_PACKAGES
+from native_windows_runtime import ORIGINAL_PACKAGES
 
 
 MAMBA_URL = "https://conda.anaconda.org/conda-forge/win-64/micromamba-2.3.3-0.tar.bz2"
@@ -130,8 +131,13 @@ def main():
             if name.startswith(package + "-"):
                 originals[package] = (url, digest, fetch(url, digest, downloads))
     zstd = next((runtime / "Library/bin").glob("*zstd*.dll"))
-    with os.add_dll_directory(str(runtime / "Library/bin")):
-        curate(base, originals, dtc, DTC_URL, DTC_SHA, str(zstd))
+    inputs = root / "original-runtime-inputs.json"
+    inputs.write_text(json.dumps(dict(archives={name: dict(url=value[0], sha256=value[1], path=str(value[2]))
+        for name, value in originals.items()}, dtc=dict(path=str(dtc), url=DTC_URL, sha256=DTC_SHA))), encoding="utf-8")
+    # A short-lived inspector owns libzstd's DLL handle. It exits before the
+    # Windows producer discards its private staging tree.
+    command([sys.executable, Path(__file__).with_name("native_windows_runtime.py").resolve(),
+             "--bundle", base, "--inputs", inputs, "--zstd-library", zstd], env)
     write_manifest(base, platform_name="windows/amd64")
     build_minimal(base, root / "bundle")
     sizes = {name: logical_size(root / "bundle" / name) for name in ["runtime", "sdk", "sources"]}
