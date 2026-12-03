@@ -12,7 +12,7 @@ import re
 import zipfile
 
 from native_distribution import sha
-from native_package_info import info_files
+from native_package_info import info_files, payload_size
 
 ORIGINAL_PACKAGES = ('git', 'ucrt', 'vc14_runtime', 'vcomp14')
 
@@ -71,7 +71,7 @@ def curate(bundle, archives, dtc_archive, dtc_url, dtc_sha256, library=None):
             continue
         if not paths:
             raise ValueError('Original package lacks a bounded file inventory')
-        unpacked = sum(p.get('size_in_bytes', 0) for p in paths if p.get('path_type') != 'softlink')
+        unpacked = payload_size(archive, library)
         unpacked += sum(len(data) for p, data in info.items() if p.startswith('info/licenses/'))
         parts.append(dict(format='conda', url=url, sha256=expected, downloadBytes=archive.stat().st_size,
                           unpackedBytes=unpacked, prefix='runtime'))

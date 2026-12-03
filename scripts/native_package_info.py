@@ -154,3 +154,91 @@ if __name__ == '__main__':
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     collect(args.locks, args.cache, args.output)
+
+
+class ZstdStream(io.RawIOBase):
+    """Bounded streaming reader for maintainer-side original package inspection."""
+    def __init__(self, source, library=None):
+        class Buffer(ctypes.Structure):
+            _fields_ = [('data', ctypes.c_void_p), ('size', ctypes.c_size_t), ('pos', ctypes.c_size_t)]
+        library = library or ctypes.util.find_library('zstd') or ctypes.util.find_library('libzstd')
+        if not library:
+            raise ValueError('Original package inspection needs private libzstd')
+        self.lib = ctypes.CDLL(library)
+        self.lib.ZSTD_createDStream.restype = ctypes.c_void_p
+        self.lib.ZSTD_initDStream.argtypes = [ctypes.c_void_p]
+        self.lib.ZSTD_initDStream.restype = ctypes.c_size_t
+        self.lib.ZSTD_decompressStream.argtypes = [ctypes.c_void_p, ctypes.POINTER(Buffer), ctypes.POINTER(Buffer)]
+        self.lib.ZSTD_decompressStream.restype = ctypes.c_size_t
+        self.lib.ZSTD_freeDStream.argtypes = [ctypes.c_void_p]
+        self.lib.ZSTD_isError.argtypes = [ctypes.c_size_t]
+        self.lib.ZSTD_isError.restype = ctypes.c_uint
+        self.context = self.lib.ZSTD_createDStream()
+        if not self.context:
+            raise MemoryError('Cannot create original package decoder')
+        self.Buffer, self.source = Buffer, source
+        self.input = Buffer(None, 0, 0)
+        self.chunk, self.hint, self.total = None, self.lib.ZSTD_initDStream(self.context), 0
+
+    def readable(self):
+        return True
+
+    def readinto(self, output):
+        if not output:
+            return 0
+        while True:
+            if self.input.pos == self.input.size:
+                data = self.source.read(1 << 20)
+                if not data:
+                    if self.hint:
+                        raise ValueError('Truncated original package stream')
+                    return 0
+                self.chunk = ctypes.create_string_buffer(data)
+                self.input = self.Buffer(ctypes.addressof(self.chunk), len(data), 0)
+            raw = (ctypes.c_char * len(output)).from_buffer(output)
+            target = self.Buffer(ctypes.addressof(raw), len(output), 0)
+            self.hint = self.lib.ZSTD_decompressStream(self.context, ctypes.byref(target), ctypes.byref(self.input))
+            self.total += target.pos
+            if self.lib.ZSTD_isError(self.hint) or self.total > 2 << 30:
+                raise ValueError('Invalid/oversized original package stream')
+            if target.pos:
+                return target.pos
+
+    def close(self):
+        if not self.closed:
+            self.lib.ZSTD_freeDStream(self.context)
+        super().close()
+
+
+def payload_size(file, library=None):
+    """Count actual payload headers; paths.json can omit shipped license files."""
+    from contextlib import ExitStack
+    with ExitStack() as stack:
+        conda = file.name.endswith('.conda')
+        if conda:
+            archive = stack.enter_context(zipfile.ZipFile(file))
+            names = [n for n in archive.namelist() if re.fullmatch(r'pkg-[A-Za-z0-9_.-]+\.tar\.zst', n)]
+            if len(names) != 1:
+                raise ValueError('Invalid original package payload')
+            source = stack.enter_context(archive.open(names[0]))
+            reader = stack.enter_context(io.BufferedReader(ZstdStream(source, library)))
+            stream = stack.enter_context(tarfile.open(fileobj=reader, mode='r|'))
+        else:
+            stream = stack.enter_context(tarfile.open(file, 'r|bz2'))
+        total = 0
+        for member in stream:
+            path = PurePosixPath(member.name)
+            if path.is_absolute() or '..' in path.parts or '\\' in member.name or ':' in member.name:
+                raise ValueError('Unsafe original package payload path')
+            if not conda and member.name.startswith('info/'):
+                continue
+            if member.isfile():
+                total += member.size
+            elif not member.isdir():
+                raise ValueError('Unsupported original Windows payload link/type')
+            if total > 2 << 30:
+                raise ValueError('Oversized original package payload')
+        if conda:
+            while reader.read(1 << 20):
+                pass  # Verify the compressed frame and ZIP CRC through EOF.
+        return total
