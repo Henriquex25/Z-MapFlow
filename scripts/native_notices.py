@@ -19,11 +19,11 @@ from native_release import flat_name
 
 
 def collect(folder):
-    entry = json.loads((folder / "registry-entry.json").read_text())
+    entry = json.loads((folder / "registry-entry.json").read_text(encoding="utf-8"))
     catalog_file = folder / flat_name(entry["source"]["url"].rsplit("/", 1)[-1])
     if catalog_file.is_symlink() or sha(catalog_file) != entry["id"]:
         raise ValueError("Unreviewed catalog identity")
-    catalog = json.loads(catalog_file.read_text())
+    catalog = json.loads(catalog_file.read_text(encoding="utf-8"))
     prefix = flat_name("native-" + entry["platform"].replace("/", "-"))
     report_file = folder / (prefix + "-components.json")
     notices_file = folder / (prefix + "-notices.zip")
@@ -47,7 +47,10 @@ def collect(folder):
                         if path.is_absolute() or ".." in path.parts or "\\" in member.name:
                             raise ValueError("Unsafe archive path in notice input")
                         name = path.name.lower()
-                        is_notice = bool(re.match(r"^(licen[cs]e|copying|copyright|notice)([._-].*|[0-9]*)$", name))
+                        is_notice = (bool(re.match(r"^(licen[cs]e|copying|copyright|notice)([._-].*|[0-9]*)$", name))
+                                     or any(p.lower() in {"licenses", "licences"} for p in path.parts[:-1])
+                                     or name in {"licenses", "licences", "thirdpartynotices.txt", "third-party-notices.txt"}
+                                     or name.endswith(("-license", "-license.txt")))
                         is_conda = component["kind"] == "runtime" and "/conda-meta/" in member.name and name.endswith(".json")
                         is_python = component["kind"] == "runtime" and ".dist-info/" in member.name and name == "metadata"
                         if not (is_notice or is_conda or is_python):
@@ -55,8 +58,13 @@ def collect(folder):
                         if member.islnk() or member.issym():
                             report["archiveLinks"].append(dict(path=member.name, target=member.linkname))
                             continue
-                        if not member.isfile() or member.size > 2 << 20:
+                        # File lists in conda metadata can exceed the notice
+                        # size limit (Git for Windows is about 2.6 MiB).
+                        limit = 16 << 20 if is_conda else 2 << 20
+                        if not member.isfile():
                             continue
+                        if member.size > limit:
+                            raise ValueError(f"Oversized selected metadata/notice: {member.name}")
                         data = stream.extractfile(member).read()
                         if is_notice:
                             if str(path) in seen_notices:

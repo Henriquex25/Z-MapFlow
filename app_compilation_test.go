@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -141,18 +143,35 @@ func TestRestoredUnsupportedProjectCannotUsePreviouslySelectedIntegratedCompiler
 }
 
 // Explicit integration test only: no personal app data, Docker, release or USB
-// writes. CI injects the package it just produced; regular tests use fixed pins.
+// writes. Local CI injects its fixture entry; the public smoke uses only the
+// shipped registry. Regular tests skip these explicit, large-download runs.
 func TestDesktopIntegratedBuild(t *testing.T) {
-	testDesktopIntegratedBuild(t, false)
+	testDesktopIntegratedBuild(t, nativeLocal)
 }
 
 func TestDesktopIntegratedDownloadBuild(t *testing.T) {
-	testDesktopIntegratedBuild(t, true)
+	testDesktopIntegratedBuild(t, nativeHTTPS)
 }
 
-func testDesktopIntegratedBuild(t *testing.T, download bool) {
+func TestDesktopIntegratedPublicDownloadBuild(t *testing.T) {
+	if os.Getenv("ZMAPFLOW_NATIVE_PUBLIC_PACKAGES") != "1" {
+		t.Skip("explicit public-distribution test; set ZMAPFLOW_NATIVE_PUBLIC_PACKAGES=1")
+	}
+	testDesktopIntegratedBuild(t, nativePublic)
+}
+
+type nativeDesktopMode int
+
+const (
+	nativeLocal nativeDesktopMode = iota
+	nativeHTTPS
+	nativePublic
+)
+
+func testDesktopIntegratedBuild(t *testing.T, mode nativeDesktopMode) {
+	download := mode != nativeLocal
 	prepared := os.Getenv("ZMAPFLOW_NATIVE_PREPARED")
-	if prepared == "" {
+	if prepared == "" && mode != nativePublic {
 		t.Skip("set ZMAPFLOW_NATIVE_PREPARED to a staged package folder")
 	}
 	root := os.Getenv("ZMAPFLOW_NATIVE_TEST_ROOT")
@@ -160,18 +179,30 @@ func testDesktopIntegratedBuild(t *testing.T, download bool) {
 		root = t.TempDir()
 	}
 	a := compilerApp(t, root)
-	data, err := os.ReadFile(filepath.Join(prepared, "registry-entry.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	var pack compilation.EnvironmentPackage
-	if err = json.Unmarshal(data, &pack); err != nil {
-		t.Fatal(err)
+	if mode == nativePublic {
+		for _, candidate := range a.compiler.Packages {
+			if candidate.Platform == goruntime.GOOS+"/"+goruntime.GOARCH && candidate.Published {
+				pack = candidate
+				break
+			}
+		}
+		if pack.ID == "" {
+			t.Fatal("no published embedded package for this host; public smoke cannot use local overrides")
+		}
+	} else {
+		data, err := os.ReadFile(filepath.Join(prepared, "registry-entry.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = json.Unmarshal(data, &pack); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var network *httptest.Server
 	var requestsMu sync.Mutex
 	requests := map[string]int{}
-	if download {
+	if mode == nativeHTTPS {
 		original, err := url.Parse(pack.Source.URL)
 		if err != nil {
 			t.Fatal(err)
@@ -214,6 +245,105 @@ func testDesktopIntegratedBuild(t *testing.T, download bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	b := waitNativeDesktopBuild(t, a)
+	t.Logf("first installation/build: %.2fs", time.Since(started).Seconds())
+	if download {
+		if consentCount != 1 {
+			t.Fatalf("first download consent count: %d", consentCount)
+		}
+		if mode == nativeHTTPS {
+			requestsMu.Lock()
+			archives := 0
+			for name, count := range requests {
+				if strings.HasSuffix(name, ".tar.gz") {
+					archives++
+					if count != 1 {
+						t.Errorf("archive fetched %d times: %s", count, name)
+					}
+				}
+			}
+			if archives != 3 {
+				t.Errorf("expected three archive downloads, got %d", archives)
+			}
+			t.Logf("HTTPS requests: %v", requests)
+			requestsMu.Unlock()
+			// An installed environment must remain usable without contacting the
+			// host again or keeping any local-package preference.
+			network.Close()
+		}
+		reopened := compilerApp(t, root)
+		reopened.compiler.Packages = []compilation.EnvironmentPackage{pack}
+		provider, _, installed, err := reopened.compiler.Provider(saved, d.Descriptor())
+		if err != nil || !installed || provider == nil {
+			t.Fatal("offline reuse failed", installed, err)
+		}
+		preferences, err := os.ReadFile(filepath.Join(root, "compilation.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var settings struct {
+			LocalDirectories map[string]string `json:"localDirectories"`
+		}
+		if err = json.Unmarshal(preferences, &settings); err != nil || len(settings.LocalDirectories) != 0 {
+			t.Fatal("automatic installation retained a local-package folder", err)
+		}
+		{
+			reopened.compiler.Environment.Client = &http.Client{Transport: nativeOfflineTransport{}}
+			reopened.downloadConfirmation = func(runtime.MessageDialogOptions) (string, error) {
+				t.Error("installed environment requested another download")
+				return "", fmt.Errorf("unexpected download")
+			}
+			if _, err = reopened.StartBuild(); err != nil {
+				t.Fatal(err)
+			}
+			offline := waitNativeDesktopBuild(t, reopened)
+			if len(offline.Artifacts) != 2 {
+				t.Fatal("offline build did not produce two firmwares")
+			}
+			for _, artifact := range b.Artifacts {
+				first, _, _, err := a.builds.ArtifactPath(b.ID, artifact.TargetID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				next, _, _, err := reopened.builds.ArtifactPath(offline.ID, artifact.TargetID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				before, err := os.ReadFile(first)
+				if err != nil {
+					t.Fatal(err)
+				}
+				after, err := os.ReadFile(next)
+				if err != nil || !bytes.Equal(before, after) {
+					t.Fatal("offline firmware differs from first build", artifact.TargetID, err)
+				}
+			}
+			t.Log("automatic install and reopened offline build produced identical UF2s")
+		}
+	}
+	if b.Environment == nil || b.Environment.CatalogID != pack.ID || b.Environment.ToolchainID != pack.ToolchainID || len(b.Environment.Components) != 3 || b.Revision != saved.Revision || len(b.Artifacts) != 2 {
+		t.Fatalf("wrong build provenance: %+v", b)
+	}
+	for _, artifact := range b.Artifacts {
+		if _, _, _, err := a.builds.ArtifactPath(b.ID, artifact.TargetID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state, err := a.GetCompilationStatus(saved)
+	if err != nil || state.Busy || state.Store.CacheBytes == 0 {
+		t.Fatal(state, err)
+	}
+	t.Logf("desktop API native build: %.2fs; %s; artifacts=%d", time.Since(started).Seconds(), b.ID, len(b.Artifacts))
+}
+
+type nativeOfflineTransport struct{}
+
+func (nativeOfflineTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, fmt.Errorf("network disabled for the offline build test")
+}
+
+func waitNativeDesktopBuild(t *testing.T, a *App) *firmware.Build {
+	t.Helper()
 	stage := ""
 	deadline := time.Now().Add(20 * time.Minute)
 	for b := a.GetBuildStatus(); b != nil && b.Status == "running"; b = a.GetBuildStatus() {
@@ -231,56 +361,5 @@ func testDesktopIntegratedBuild(t *testing.T, download bool) {
 	if b == nil || b.Status != "success" {
 		t.Fatalf("build failed: %+v", b)
 	}
-	if download {
-		if consentCount != 1 {
-			t.Fatalf("first download consent count: %d", consentCount)
-		}
-		requestsMu.Lock()
-		archives := 0
-		for name, count := range requests {
-			if strings.HasSuffix(name, ".tar.gz") {
-				archives++
-				if count != 1 {
-					t.Errorf("archive fetched %d times: %s", count, name)
-				}
-			}
-		}
-		if archives != 3 {
-			t.Errorf("expected three archive downloads, got %d", archives)
-		}
-		t.Logf("HTTPS requests: %v", requests)
-		requestsMu.Unlock()
-		// An installed environment must remain usable without contacting the
-		// host again or keeping any local-package preference.
-		network.Close()
-		reopened := compilerApp(t, root)
-		reopened.compiler.Packages = []compilation.EnvironmentPackage{pack}
-		provider, _, installed, err := reopened.compiler.Provider(saved, d.Descriptor())
-		if err != nil || !installed || provider == nil {
-			t.Fatal("offline reuse failed", installed, err)
-		}
-		preferences, err := os.ReadFile(filepath.Join(root, "compilation.json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var settings struct {
-			LocalDirectories map[string]string `json:"localDirectories"`
-		}
-		if err = json.Unmarshal(preferences, &settings); err != nil || len(settings.LocalDirectories) != 0 {
-			t.Fatal("automatic installation retained a local-package folder", err)
-		}
-	}
-	if b.Environment == nil || b.Environment.CatalogID != pack.ID || b.Environment.ToolchainID != pack.ToolchainID || len(b.Environment.Components) != 3 || b.Revision != saved.Revision || len(b.Artifacts) != 2 {
-		t.Fatalf("wrong build provenance: %+v", b)
-	}
-	for _, artifact := range b.Artifacts {
-		if _, _, _, err := a.builds.ArtifactPath(b.ID, artifact.TargetID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	state, err := a.GetCompilationStatus(saved)
-	if err != nil || state.Busy || state.Store.CacheBytes == 0 {
-		t.Fatal(state, err)
-	}
-	t.Logf("desktop API native build: %.2fs; %s; artifacts=%d", time.Since(started).Seconds(), b.ID, len(b.Artifacts))
+	return b
 }

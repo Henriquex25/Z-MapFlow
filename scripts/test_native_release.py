@@ -28,6 +28,7 @@ def package(root, platform, unsafe=False):
     for kind in ['runtime', 'sdk', 'sources']:
         contents = {f'{kind}/LICENSE': b'Example shipped notice\n'}
         if kind == 'runtime':
+            contents['runtime/site-packages/tool.dist-info/licenses/Apache-2.0.txt'] = b'Apache notice'
             contents['runtime/conda-meta/python.json'] = json.dumps(dict(
                 name='python', version='3.12', license='Python-2.0', url='https://example.org/package')).encode()
             contents['runtime/site-packages/tool.dist-info/METADATA'] = b'Name: tool\nVersion: 1.0\nLicense: MIT\n'
@@ -112,6 +113,20 @@ class NativeReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Collect third-party'):
             prepare(self.folders, self.registry, self.root / 'missing', 'b' * 40)
         self.assertFalse((self.root / 'missing').exists())
+
+    def test_explicit_third_party_review_assets_are_pinned_and_checked(self):
+        support = self.root / 'native-third-party-review.json'
+        support.write_text('{"status":"review-required"}')
+        folder = self.root / 'with-support'
+        plan = prepare(self.folders, self.registry, folder, 'b' * 40, [support])
+        self.assertEqual(verify_plan(folder), plan)
+        self.assertEqual(plan['supportingAssets'][0]['name'], support.name)
+        self.assertFalse(plan['review']['noticesAndSourcesApproved'])
+        (folder / support.name).write_text('changed')
+        with self.assertRaisesRegex(ValueError, 'modified asset'):
+            verify_plan(folder)
+        with self.assertRaisesRegex(ValueError, 'Invalid or duplicate third-party'):
+            prepare(self.folders, self.registry, self.root / 'duplicate-support', 'b' * 40, [support, support])
 
     def test_notice_inventory_from_another_environment_is_rejected(self):
         file = next(self.folders[0].glob('*components.json'))
@@ -206,6 +221,27 @@ class NativeReleaseTest(unittest.TestCase):
 
 
 class NativeNoticesTest(unittest.TestCase):
+    def test_large_conda_file_list_does_not_silently_omit_a_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder, entry = package(Path(tmp), 'windows/amd64')
+            catalog_file = folder / entry['source']['url'].rsplit('/', 1)[-1]
+            catalog = json.loads(catalog_file.read_text())
+            component = next(c for c in catalog['components'] if c['kind'] == 'runtime')
+            archive = folder / component['archive']
+            data = json.dumps(dict(name='git', version='2.49', license='', files=['x' * (3 << 20)])).encode()
+            with tarfile.open(archive, 'w:gz') as stream:
+                member = tarfile.TarInfo('runtime/conda-meta/git.json')
+                member.size = len(data)
+                stream.addfile(member, io.BytesIO(data))
+            component.update(sha256=sha(archive), downloadBytes=archive.stat().st_size)
+            catalog_file.write_text(json.dumps(catalog))
+            entry['id'] = sha(catalog_file)
+            entry['source']['sha256'] = entry['id']
+            (folder / 'registry-entry.json').write_text(json.dumps(entry))
+            report, _ = collect(folder)
+            records = json.loads(report.read_text())['condaPackages']
+            self.assertEqual([p['name'] for p in records], ['git'])
+
     def test_collects_metadata_and_notices_without_modifying_archives(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder, entry = package(Path(tmp), 'linux/amd64')
@@ -217,8 +253,9 @@ class NativeNoticesTest(unittest.TestCase):
             self.assertEqual(report['condaPackages'][0]['name'], 'python')
             self.assertEqual(report['pythonDistributions'][0]['Name'], 'tool')
             with zipfile.ZipFile(notices) as archive:
-                self.assertEqual(len(archive.namelist()), 3)
+                self.assertEqual(len(archive.namelist()), 4)
                 self.assertEqual(archive.read('runtime/LICENSE'), b'Example shipped notice\n')
+                self.assertEqual(archive.read('runtime/site-packages/tool.dist-info/licenses/Apache-2.0.txt'), b'Apache notice')
             self.assertEqual(before, {p.name: sha(p) for p in folder.glob('*.tar.gz')})
             with self.assertRaisesRegex(ValueError, 'already exist'):
                 collect(folder)

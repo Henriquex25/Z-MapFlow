@@ -108,7 +108,7 @@ def notice_assets(folder, entry):
     return files
 
 
-def prepare(folders, registry_file, output, commit):
+def prepare(folders, registry_file, output, commit, supporting_files=()):
     if output.exists():
         raise ValueError("Use a new release-candidate directory")
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
@@ -129,9 +129,16 @@ def prepare(folders, registry_file, output, commit):
             assets[file.name] = file
     if platforms != {"linux/amd64", "windows/amd64"} or len(tags) != 1:
         raise ValueError("Provide Linux and Windows candidates under one native environment tag")
+    supporting = []
+    for file in supporting_files:
+        if not re.fullmatch(r"native-third-party-[A-Za-z0-9_.-]+", file.name) or file.is_symlink() or not file.is_file() or file.name in assets:
+            raise ValueError("Invalid or duplicate third-party review asset")
+        supporting.append(dict(name=file.name, sha256=sha(file), bytes=file.stat().st_size))
+        assets[file.name] = file
     output.mkdir(parents=True)
     manifest = dict(schema=1, repository=REPOSITORY, tag=tags.pop(), commit=commit,
-                    environments=entries, assets=[], review={"noticesAndSourcesApproved": False})
+                    environments=entries, assets=[], supportingAssets=supporting,
+                    review={"noticesAndSourcesApproved": False})
     for name, source in sorted(assets.items()):
         # A copy keeps the candidate immutable if a producer later rewrites its
         # files. User/runtime stores are never used as distribution input.
@@ -167,6 +174,14 @@ def verify_plan(folder):
         expected.update(file.name for file in notice_assets(folder, entry))
     if platforms != {"linux/amd64", "windows/amd64"}:
         raise ValueError("Release plan requires Linux and Windows")
+    support_names = set()
+    for asset in plan.get("supportingAssets", []):
+        name = asset["name"]
+        if not re.fullmatch(r"native-third-party-[A-Za-z0-9_.-]+", name) or name in support_names:
+            raise ValueError("Invalid or duplicate third-party review asset")
+        support_names.add(name)
+        checked_file(folder, name, asset["sha256"], asset["bytes"])
+    expected.update(support_names)
     names = [asset["name"] for asset in plan["assets"]]
     if len(set(names)) != len(names) or set(names) != expected:
         raise ValueError("Release plan asset list does not match environments")
@@ -186,7 +201,7 @@ def draft(folder):
     elif "HTTP 404" in previous.stderr:
         payload = dict(tag_name=plan["tag"], target_commitish=plan["commit"],
                        name="Integrated compiler packages (experimental)", draft=True,
-                       prerelease=True, make_latest="false", body=(folder / "REVIEW.md").read_text())
+                       prerelease=True, make_latest="false", body=(folder / "REVIEW.md").read_text(encoding="utf-8"))
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json", delete=False) as file:
             json.dump(payload, file)
             payload_file = Path(file.name)
@@ -255,6 +270,7 @@ if __name__ == "__main__":
     prep.add_argument("--registry", type=Path, default=Path("internal/compilation/packages.json"))
     prep.add_argument("--output", type=Path, required=True)
     prep.add_argument("--commit", required=True)
+    prep.add_argument("--supporting", nargs="*", type=Path, default=[], help="Explicit native-third-party-* review/source assets")
     for name in ["draft", "activate"]:
         sub = commands.add_parser(name)
         sub.add_argument("folder", type=Path)
@@ -263,7 +279,7 @@ if __name__ == "__main__":
             sub.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "prepare":
-        prepare(args.folders, args.registry, args.output, args.commit)
+        prepare(args.folders, args.registry, args.output, args.commit, args.supporting)
     elif args.command == "draft":
         draft(args.folder)
     else:

@@ -45,6 +45,23 @@ python3 scripts/native_release.py prepare \
 
 Notice collection reads the archives without modifying them and writes platform-specific third-party metadata and notice files. These inventories report shipped material; reviewing corresponding sources and redistribution requirements remains necessary before publication. Existing inventory outputs are preserved rather than silently replaced.
 
+Conda file inventories can be larger than license texts. The collector accepts bounded metadata up to 16 MiB (including the approximately 2.6 MiB Git for Windows record) and fails explicitly on oversized selected inputs, rather than silently omitting a package. Blank license fields in a packed environment are not approval to redistribute it.
+
+The revised notice scan also retains files inside license directories (including SPDX-named texts) and third-party notice filenames. The retained Linux/Windows packages yield 177/269 notice files respectively, without changing any compiler component bytes.
+
+For maintainer review, collect the original package recipes and licenses from the exact explicit lockfiles:
+
+```sh
+python3 scripts/native_package_info.py \
+  scripts/native-prototype/host-tools-linux-64.lock \
+  scripts/native-prototype/host-tools-win-64.lock \
+  --cache MAINTAINER_DOWNLOAD_CACHE --output NEW_PACKAGE_INFO_DIRECTORY
+```
+
+This maintainer-only tool needs libzstd to read `.conda` metadata. It verifies archive pins and copies bounded regular metadata/recipe/license files, without executing package scripts or installing tools. It does not approve redistribution. The existing candidate has 78 unique original packages across both locks; the Windows runtime includes 37 package records after fixing the collector omission. Review the applicable Microsoft runtime distribution terms as well as the corresponding sources for GPL/LGPL tools. Author authorization to publish does not replace that review.
+
+Explicit review/source attachments named `native-third-party-*` can be passed through `prepare --supporting FILE...`. Their hashes and sizes become part of the release plan and activation checks; they do not change catalog pins or the app's compiler-download sizes. Keep `noticesAndSourcesApproved` false until the identified rights/source issues have been resolved.
+
 Preparation checks the embedded entries, catalog pins, component hashes/sizes, platform coverage and toolchain provenance. It copies the exact assets into a separate candidate directory with checksums, a release plan and a review checklist. It does not change the app registry, create a tag or publish anything. The candidate should remain on a disk with room for approximately 1.4 GiB of compressed Linux/Windows packages.
 
 After review, `native_release.py draft NEW_RELEASE_CANDIDATE_DIRECTORY` can explicitly upload a **private prerelease draft**. The command never publishes it, never marks it Latest, never clobbers assets and refuses an existing published or different release. Publication requires separate author instruction. Only listed package assets and review documents are uploaded.
@@ -137,6 +154,10 @@ Desktop coverage adds local preference persistence, unsupported profiles, unpubl
 `TestDesktopIntegratedDownloadBuild` exercises a fresh installation through the real desktop build API: a local HTTPS fixture serves the exact component bytes, the first-build consent is accepted, three archives are downloaded once, and two valid Lily58 UF2s are generated. After stopping the server, a reopened app service reuses the environment without a local-package directory. The Linux run took 326.14 s including transfer, extraction and compilation; local HTTPS throughput is not an Internet-download benchmark. Windows CI exercises this same automatic-download path with its own produced packages in an isolated service. Production entries remain unpublished until the separate distribution review and activation are complete.
 
 Distribution tests cover corrupt/changed assets, provenance mismatch, incomplete platform/asset lists, unsafe notice inputs, preservation of existing outputs, draft-only uploads, remote-release mismatches and anonymous catalog verification. They use synthetic archives and mocked release APIs; ordinary tests never upload or publish anything.
+
+After publication and registry activation, the manually dispatched **Published native compiler download** workflow tests a fresh Linux and Windows host against the real embedded URLs/pins. `TestDesktopIntegratedPublicDownloadBuild` refuses unpublished entries and local package overrides. It downloads/prepares tools, compiles Lily58, reopens the service and compiles again with the environment HTTP client rejecting downloads, comparing both UF2s. The local HTTPS integration test exercises the same rebuild path before publication. This workflow tests the headless desktop API, not the graphical first-download prompt or physical hardware; ordinary CI keeps these large downloads opt-in.
+
+The registered **Native firmware prototype** workflow can also invoke that smoke from the PR branch with dispatch inputs `native: false` and `public_download: true`, before the new workflow is available on the default branch. Run it only after the embedded entries are enabled and their public source URLs are verified. The local HTTPS installation/reopen/recompile run passed in 364.14 s total (227.55 s for first installation/build); both offline UF2s matched their first build.
 
 For a real package lifecycle test:
 
