@@ -76,7 +76,7 @@ jobs:
       - name: Stage unpublished release assets and exercise the desktop build API
         shell: pwsh
         run: |
-          python scripts/native_distribution.py "$env:RUNNER_TEMP/zmn-components" "$env:RUNNER_TEMP/native-distribution" --tag native-env-2026-12-02
+          python scripts/native_distribution.py "$env:RUNNER_TEMP/zmn-components" "$env:RUNNER_TEMP/native-distribution" --tag native-env-2026-12-03
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/native_notices.py "$env:RUNNER_TEMP/native-distribution"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

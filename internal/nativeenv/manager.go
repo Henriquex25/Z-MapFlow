@@ -211,7 +211,7 @@ func readProfile(root, id string, req Requirement) (Installed, Catalog, error) {
 	digests := map[string]string{}
 	for _, component := range catalog.Components {
 		paths[component.Kind] = filepath.Join(root, "c", component.ID, component.Kind)
-		digests[component.Kind] = component.SHA256
+		digests[component.Kind] = componentDigest(component)
 	}
 	// No absolute paths are persisted in profiles. Moving a portable installation
 	// selects a fresh runtime workspace without re-downloading immutable packages.
@@ -330,7 +330,7 @@ func (m *Manager) Install(ctx context.Context, source Source, req Requirement, r
 		// replacing any existing component, including during repair.
 		if bytes, e := os.ReadFile(filepath.Join(base, "ready.json")); e == nil {
 			var previous componentIndex
-			if json.Unmarshal(bytes, &previous) == nil && previous.Component.SHA256 != c.SHA256 {
+			if json.Unmarshal(bytes, &previous) == nil && componentDigest(previous.Component) != componentDigest(c) {
 				return Installed{}, fmt.Errorf("component ID collision: %s", c.ID)
 			}
 		}
@@ -342,6 +342,15 @@ func (m *Manager) Install(ctx context.Context, source Source, req Requirement, r
 		if err := m.download(ctx, url, c, archive, progress); err != nil {
 			return Installed{}, fmt.Errorf("download %s: %w", c.Kind, err)
 		}
+		var upstream []string
+		for _, p := range c.Upstream {
+			filename := filepath.Join(root, "downloads", p.SHA256+".part")
+			request := Component{Kind: c.Kind, SHA256: p.SHA256, DownloadBytes: p.DownloadBytes}
+			if err := m.download(ctx, p.URL, request, filename, progress); err != nil {
+				return Installed{}, fmt.Errorf("download upstream runtime: %w", err)
+			}
+			upstream = append(upstream, filename)
+		}
 		if progress != nil {
 			progress(Progress{Stage: "extract", Component: c.Kind})
 		}
@@ -349,7 +358,7 @@ func (m *Manager) Install(ctx context.Context, source Source, req Requirement, r
 		if err != nil {
 			return Installed{}, err
 		}
-		err = extract(ctx, archive, componentStage, c)
+		err = extract(ctx, archive, componentStage, c, upstream...)
 		if err == nil {
 			err = replaceDirectory(componentStage, base)
 		}
@@ -367,6 +376,11 @@ func (m *Manager) Install(ctx context.Context, source Source, req Requirement, r
 		}
 		if err := os.Remove(archive); err != nil {
 			return Installed{}, err
+		}
+		for _, filename := range upstream {
+			if err := os.Remove(filename); err != nil {
+				return Installed{}, err
+			}
 		}
 	}
 	if err := ctx.Err(); err != nil {

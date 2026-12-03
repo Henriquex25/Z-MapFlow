@@ -9,3 +9,4 @@ docs/.vitepress/dist/
 dist/
 __pycache__/
 build/windows/installer/tmp/
+build/windows/installer/generated-version.nsh

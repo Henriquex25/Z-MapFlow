@@ -13,6 +13,7 @@ import shutil
 import tarfile
 
 from native_bundle_prototype import link_or_copy, write_manifest
+from native_windows_runtime import component_identity
 
 
 PROFILE = Path(__file__).parent / "native-prototype/nrf52840-west.json"
@@ -107,11 +108,18 @@ def components(bundle, output):
             for block in iter(lambda: stream.read(1024 * 1024), b""):
                 digest.update(block)
         sha = digest.hexdigest()
-        catalog["components"].append({
+        component = {
             "kind": name, "id": name + "-" + sha[:16], "archive": archive.name,
             "sha256": sha, "downloadBytes": archive.stat().st_size,
             "unpackedBytes": logical_size(bundle / name),
-        })
+        }
+        upstream = bundle / "provenance/runtime-upstreams.json"
+        if name == "runtime" and upstream.exists():
+            component["upstream"] = json.loads(upstream.read_text(encoding="utf-8"))
+            component["unpackedBytes"] += sum(p["unpackedBytes"] for p in component["upstream"])
+            component["id"] = name + "-" + component_identity(component)[:16]
+            catalog["schema"] = 2
+        catalog["components"].append(component)
     # The small profile descriptor is separate, so changing its provenance does
     # not force a new download of the shared source/compiler archives.
     shutil.copyfile(bundle / "bundle.json", output / "bundle.json")

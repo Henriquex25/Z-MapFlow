@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -217,7 +218,16 @@ func testDesktopIntegratedBuild(t *testing.T, mode nativeDesktopMode) {
 		defer network.Close()
 		pack.Source.URL = network.URL + "/" + filepath.Base(original.Path)
 		pack.Published = true
-		a.compiler.Environment.Client = network.Client()
+		client := network.Client()
+		transport := client.Transport.(*http.Transport).Clone()
+		roots, err := x509.SystemCertPool()
+		if err != nil {
+			t.Fatal(err)
+		}
+		roots.AddCert(network.Certificate())
+		transport.TLSClientConfig.RootCAs = roots
+		client.Transport = transport
+		a.compiler.Environment.Client = client
 	}
 	a.compiler.Packages = []compilation.EnvironmentPackage{pack}
 	p, err := a.projects.New("lily58")

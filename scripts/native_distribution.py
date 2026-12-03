@@ -57,7 +57,7 @@ def stage(source, output, tag, metadata_only=False):
                  zmkRevision=catalog["zmkRevision"], boards=catalog["boards"],
                  toolchainId=bundle["toolchainId"], published=False,
                  source=dict(url=f"https://github.com/Henriquex25/Z-MapFlow/releases/download/{tag}/{name}", sha256=sha(output / name)),
-                 downloadBytes=sum(c["downloadBytes"] for c in catalog["components"]),
+                 downloadBytes=sum(c["downloadBytes"] + sum(p["downloadBytes"] for p in c.get("upstream", [])) for c in catalog["components"]),
                  unpackedBytes=sum(c["unpackedBytes"] for c in catalog["components"]))
     (output / "registry-entry.json").write_text(json.dumps(entry, indent=2) + "\n")
     (output / "STAGING.txt").write_text(

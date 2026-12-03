@@ -24,6 +24,10 @@ func TestVersionOrdering(t *testing.T) {
 		{"v1.10.0", "1.9.9", true}, {"v2.0.0", "1.99.99", true}, {"v1.2.1", "v1.2.0", true},
 		{"v1.2.0", "1.2.0", false}, {"v1.1.9", "1.2.0", false}, {"v1.0.0-beta.1", "0.9.0", false},
 		{"v01.0.0", "0.9.0", false}, {"nightly", "0.9.0", false}, {"v1.0.0", "dev", true},
+		{"v0.4.0", "0.5.0-beta.1", false}, {"v0.5.0", "0.5.0-beta.1", true},
+		{"v0.5.0", "0.5.0-rc.2", true}, {"v0.5.0", "0.5.0", false},
+		{"v0.5.1", "0.5.0-beta.1", true}, {"v0.5.0-beta.2", "0.5.0-beta.1", false},
+		{"v0.5.0", "0.5.0-beta.01", false},
 	} {
 		if got := newer(c.next, c.current); got != c.newer {
 			t.Errorf("%s > %s = %v", c.next, c.current, got)

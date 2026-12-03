@@ -14,6 +14,8 @@ import zipfile
 
 from native_bundle_prototype import download, extract, command, PYTHON_PACKAGES, write_manifest
 from native_minimal_bundle import build_minimal, components, logical_size, PROFILE
+from native_package_info import fetch, locked_packages
+from native_windows_runtime import curate, ORIGINAL_PACKAGES
 
 
 MAMBA_URL = "https://conda.anaconda.org/conda-forge/win-64/micromamba-2.3.3-0.tar.bz2"
@@ -119,6 +121,17 @@ def main():
         raise RuntimeError("Windows checkout changed canonical ZMK source bytes")
     (provenance / "west-frozen.yml").write_text(json.dumps(profile, indent=2) + "\n")
     (provenance / "downloads.json").write_text(json.dumps({"micromamba": MAMBA_SHA, "sdk": SDK_FILES, "dtc": {"url": DTC_URL, "sha256": DTC_SHA}}, indent=2) + "\n")
+    # Acquire the original archives before curating the owned, unrelocated
+    # runtime. The desktop downloads these directly from their publishers.
+    originals = {}
+    for url, digest in locked_packages([lock]):
+        name = url.rsplit("/", 1)[-1]
+        for package in [*ORIGINAL_PACKAGES, "7za"]:
+            if name.startswith(package + "-"):
+                originals[package] = (url, digest, fetch(url, digest, downloads))
+    zstd = next((runtime / "Library/bin").glob("*zstd*.dll"))
+    with os.add_dll_directory(str(runtime / "Library/bin")):
+        curate(base, originals, dtc, DTC_URL, DTC_SHA, str(zstd))
     write_manifest(base, platform_name="windows/amd64")
     build_minimal(base, root / "bundle")
     sizes = {name: logical_size(root / "bundle" / name) for name in ["runtime", "sdk", "sources"]}

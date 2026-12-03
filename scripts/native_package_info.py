@@ -68,8 +68,8 @@ def fetch(url, digest, cache):
     return file
 
 
-def unzstd(data):
-    library = ctypes.util.find_library('zstd')
+def unzstd(data, library=None):
+    library = library or ctypes.util.find_library('zstd') or ctypes.util.find_library('libzstd')
     if not library:
         raise ValueError('This maintainer tool needs libzstd to read .conda metadata')
     lib = ctypes.CDLL(library)
@@ -87,13 +87,13 @@ def unzstd(data):
     return output.raw
 
 
-def info_files(file):
+def info_files(file, library=None):
     if file.name.endswith('.conda'):
         with zipfile.ZipFile(file) as archive:
             names = [n for n in archive.namelist() if re.fullmatch(r'info-[A-Za-z0-9_.-]+\.tar\.zst', n)]
             if len(names) != 1 or archive.getinfo(names[0]).file_size > 32 << 20:
                 raise ValueError('Invalid conda info archive')
-            data = unzstd(archive.read(names[0]))
+            data = unzstd(archive.read(names[0]), library)
         archive = tarfile.open(fileobj=io.BytesIO(data), mode='r:')
     else:
         archive = tarfile.open(file, 'r:bz2')
@@ -104,7 +104,7 @@ def info_files(file):
             path = PurePosixPath(member.name)
             if path.is_absolute() or '..' in path.parts or '\\' in member.name or ':' in member.name:
                 raise ValueError('Unsafe conda info path')
-            if not (str(path).startswith(('info/recipe/', 'info/licenses/')) or str(path) in ['info/index.json', 'info/about.json', 'info/hash_input.json']):
+            if not (str(path).startswith(('info/recipe/', 'info/licenses/')) or str(path) in ['info/index.json', 'info/about.json', 'info/hash_input.json', 'info/paths.json', 'info/files', 'info/has_prefix']):
                 continue
             if member.isdir():
                 continue

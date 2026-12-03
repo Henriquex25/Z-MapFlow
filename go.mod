@@ -3,6 +3,7 @@ module z-mapflow
 go 1.25.0
 
 require (
+	github.com/klauspost/compress v1.20.5
 	github.com/wailsapp/wails/v2 v2.15.0
 	go.bug.st/serial v1.8.0
 	golang.org/x/sys v0.46.0

@@ -9,14 +9,13 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
-from project_version import current_version
+from project_version import current_version, validate_version
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def package(version: str, binary: Path, output: Path):
-    if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version):
-        raise ValueError("Use a stable SemVer version without the v prefix")
+    validate_version(version)
     if version != current_version():
         raise ValueError("Release version must match VERSION")
     binary = binary.resolve()

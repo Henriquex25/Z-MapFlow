@@ -80,7 +80,7 @@ def candidate(folder, registry, entry=None):
             digest.update(name.removeprefix("provenance/").encode() + b"\0" + file.read_bytes() + b"\0")
     if digest.hexdigest() != bundle["toolchainId"] or bundle["toolchainId"] != entry["toolchainId"]:
         raise ValueError("Toolchain provenance does not match reviewed identity")
-    if sum(c["downloadBytes"] for c in catalog["components"]) != entry["downloadBytes"] or sum(c["unpackedBytes"] for c in catalog["components"]) != entry["unpackedBytes"]:
+    if sum(c["downloadBytes"] + sum(p["downloadBytes"] for p in c.get("upstream", [])) for c in catalog["components"]) != entry["downloadBytes"] or sum(c["unpackedBytes"] for c in catalog["components"]) != entry["unpackedBytes"]:
         raise ValueError("Registry sizes do not match component metadata")
     return tag, entry, assets
 

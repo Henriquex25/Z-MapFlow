@@ -10,11 +10,28 @@
     "toolchainId": "a93a1e451389cb4229b2c4046eefc5f7e01e8ef1a6de7c15699a120abfaf38bb",
     "published": false,
     "source": {
-      "url": "https://github.com/Henriquex25/Z-MapFlow/releases/download/native-env-2026-12-02/native-linux-amd64-catalog.json",
+      "url": "https://github.com/Henriquex25/Z-MapFlow/releases/download/native-env-2026-12-03/native-linux-amd64-catalog.json",
       "sha256": "3575a3f39f319755a987e102fa618f29983f8c1e3f7b6272958e199c18e924ac"
     },
     "downloadBytes": 636877868,
     "unpackedBytes": 1655494086
+  },
+  {
+    "id": "a92024b2bc2eee0c28a8ce963b1072ac6251fbdf59034fd367451c8ff81acd78",
+    "platform": "windows/amd64",
+    "zmkRevision": "4dd95d7840eb3d5a3f59bb29fbf1ab054715ef85",
+    "boards": [
+      "nice_nano@2.0.0//zmk",
+      "xiao_ble//zmk"
+    ],
+    "toolchainId": "08d909bc5e1c8281c7c5dfef487fd8eabc8b6036dae284f77bb28dd654dd9c86",
+    "published": false,
+    "source": {
+      "url": "https://github.com/Henriquex25/Z-MapFlow/releases/download/native-env-2026-12-03/native-windows-amd64-catalog.json",
+      "sha256": "a92024b2bc2eee0c28a8ce963b1072ac6251fbdf59034fd367451c8ff81acd78"
+    },
+    "downloadBytes": 722202050,
+    "unpackedBytes": 1942023431
   },
   {
     "id": "1115ee206e82900f7cd22eef7875798767a7e5222f0797b8878f85afa4d0bdb5",

@@ -12,13 +12,17 @@ Unicode true
 !endif
 !include "wails_tools.nsh"
 !include "MUI2.nsh"
+!include /NONFATAL "generated-version.nsh"
+!ifndef ZMAPFLOW_DISPLAY_VERSION
+  !define ZMAPFLOW_DISPLAY_VERSION "${INFO_PRODUCTVERSION}"
+!endif
 
 VIProductVersion "${INFO_PRODUCTVERSION}.0"
 VIFileVersion "${INFO_PRODUCTVERSION}.0"
 VIAddVersionKey "CompanyName" "${INFO_COMPANYNAME}"
 VIAddVersionKey "FileDescription" "${INFO_PRODUCTNAME} Installer"
-VIAddVersionKey "ProductVersion" "${INFO_PRODUCTVERSION}"
-VIAddVersionKey "FileVersion" "${INFO_PRODUCTVERSION}"
+VIAddVersionKey "ProductVersion" "${ZMAPFLOW_DISPLAY_VERSION}"
+VIAddVersionKey "FileVersion" "${ZMAPFLOW_DISPLAY_VERSION}"
 VIAddVersionKey "LegalCopyright" "${INFO_COPYRIGHT}"
 VIAddVersionKey "ProductName" "${INFO_PRODUCTNAME}"
 ManifestDPIAware true
@@ -76,6 +80,7 @@ Section "Install"
   CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
   CreateShortcut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
   !insertmacro wails.writeUninstaller
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${ZMAPFLOW_DISPLAY_VERSION}"
 SectionEnd
 
 Section "Uninstall"
@@ -90,6 +95,7 @@ Section "Uninstall"
   Delete "$INSTDIR\licenses\Fira-OFL.txt"
   Delete "$INSTDIR\licenses\serial-BSD.txt"
   Delete "$INSTDIR\licenses\Markdown-NOTICES.txt"
+  Delete "$INSTDIR\licenses\compress-NOTICES.txt"
   RMDir "$INSTDIR\licenses"
   Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
   Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
