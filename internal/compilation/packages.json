@@ -8,7 +8,7 @@
       "xiao_ble//zmk"
     ],
     "toolchainId": "a93a1e451389cb4229b2c4046eefc5f7e01e8ef1a6de7c15699a120abfaf38bb",
-    "published": false,
+    "published": true,
     "source": {
       "url": "https://github.com/Henriquex25/Z-MapFlow/releases/download/native-env-2026-12-03/native-linux-amd64-catalog.json",
       "sha256": "3575a3f39f319755a987e102fa618f29983f8c1e3f7b6272958e199c18e924ac"
@@ -25,7 +25,7 @@
       "xiao_ble//zmk"
     ],
     "toolchainId": "08781e527a3d1dd726459e0850894aa827a62fe8bd3b420af3cf6f6681e77e87",
-    "published": false,
+    "published": true,
     "source": {
       "url": "https://github.com/Henriquex25/Z-MapFlow/releases/download/native-env-2026-12-03/native-windows-amd64-catalog.json",
       "sha256": "f257f9c82f8c6358b7bb6a17ce7a203c9cd19f54a4ae7084ac8f0634c7fc6f34"

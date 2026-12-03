@@ -1,6 +1,6 @@
 # Managed native environment prototype
 
-This is the managed-environment phase of the [native compiler experiment](native-build-prototype.md), now connected to the experimental desktop UI. Docker remains the default. Public packages, a release and hardware validation remain pending.
+This is the managed-environment phase of the [native compiler experiment](native-build-prototype.md), now connected to the experimental desktop UI. Docker remains the default. The complete application beta enables public package preparation; hardware/community validation remains separate.
 
 ## Desktop experiment
 
@@ -10,7 +10,9 @@ The app embeds an allowlist in `internal/compilation/packages.json`, including c
 
 The panel separates installation status, download/disk sizes and actions. Version identifiers and extra explanations stay under **Compiler details**. The selected build method is the one used for subsequent builds.
 
-**The package entries are unpublished.** Choose **Install local packages** and select a maintainer-prepared distribution directory matching the embedded pin. The app validates it through the same hash/inventory path as HTTPS, without starting a local server. Arbitrary catalogs, URLs, checksums and SDK paths are not exposed as product settings. The folder is needed for repair/reinstallation while packages remain unpublished; installed builds do not need it. Windows CI stages full experimental packages as a temporary artifact; their generated entry must be reviewed/pinned before manual use in a regular app build. CI's desktop API test explicitly injects that run's entry into its isolated test service, not into production preferences.
+**Published beta packages download automatically.** Prepare the compiler in settings or start a compatible build, review the download size and approve the preparation. The app creates its private installation folder; users do not supply a prepared directory.
+
+For unpublished maintainer prototypes only, choose **Install local packages** and select a prepared distribution directory matching its embedded pin. The app validates it through the same hash/inventory path as HTTPS, without starting a local server. Arbitrary catalogs, URLs, checksums and SDK paths are not exposed as product settings. The folder is needed for repair/reinstallation while packages remain unpublished; installed builds do not need it. Windows CI stages full experimental packages as a temporary artifact; their generated entry must be reviewed/pinned before manual use in a regular app build. CI's desktop API test explicitly injects that run's entry into its isolated test service, not into production preferences.
 
 The backend creates and manages the installation directory; the selected local folder is only a source of tool archives for testing. Published entries hide the prototype folder-selection action and offer automatic download/installation instead.
 
@@ -24,7 +26,7 @@ Build history and the flash wizard identify Docker versus the integrated environ
 
 ```sh
 python3 scripts/native_distribution.py PREPARED_COMPONENTS NEW_OUTPUT_DIRECTORY \
-  --tag native-env-2026-12-02
+  --tag native-env-2026-12-03
 ```
 
 This verifies input hashes/sizes, stages flat platform-specific asset names, preserves provenance, and writes a catalog plus `registry-entry.json` with `published: false`. Component content identity is independent of its transport filename, so promoting identical archives does not duplicate tools. The metadata-only option is explicitly non-installable. The script and CI never create releases or upload release assets.
@@ -47,7 +49,7 @@ Notice collection reads the archives without modifying them and writes platform-
 
 Conda file inventories can be larger than license texts. The collector accepts bounded metadata up to 16 MiB (including the approximately 2.6 MiB Git for Windows record) and fails explicitly on oversized selected inputs, rather than silently omitting a package. Blank license fields in a packed environment are not approval to redistribute it.
 
-The revised notice scan also retains files inside license directories (including SPDX-named texts) and third-party notice filenames. The retained Linux/Windows packages yield 177/269 notice files respectively, without changing any compiler component bytes.
+The revised notice scan also retains files inside license directories (including SPDX-named texts) and third-party notice filenames. The original Linux/Windows packages yielded 177/269 notice files respectively. The curated Windows base omits original-publisher payloads; their notices are retained when the desktop acquires those archives.
 
 For maintainer review, collect the original package recipes and licenses from the exact explicit lockfiles:
 
@@ -58,7 +60,7 @@ python3 scripts/native_package_info.py \
   --cache MAINTAINER_DOWNLOAD_CACHE --output NEW_PACKAGE_INFO_DIRECTORY
 ```
 
-This maintainer-only tool needs libzstd to read `.conda` metadata. It verifies archive pins and copies bounded regular metadata/recipe/license files, without executing package scripts or installing tools. It does not approve redistribution. The existing candidate has 78 unique original packages across both locks; the Windows runtime includes 37 package records after fixing the collector omission. Review the applicable Microsoft runtime distribution terms as well as the corresponding sources for GPL/LGPL tools. Author authorization to publish does not replace that review.
+This maintainer-only tool needs libzstd to read `.conda` metadata. It verifies archive pins and copies bounded regular metadata/recipe/license files, without executing package scripts or installing tools. It does not approve redistribution. The original lockfile audit covers 78 unique packages. The curated Windows base omits producer-only 7-Zip and the original-publisher payloads listed in its schema-2 catalog. Corresponding-source attachments cover the rehosted GNU/LGPL runtime and SDK components; original licenses, recipes and patches remain available in the metadata archive.
 
 Explicit review/source attachments named `native-third-party-*` can be passed through `prepare --supporting FILE...`. Their hashes and sizes become part of the release plan and activation checks; they do not change catalog pins or the app's compiler-download sizes. Keep `noticesAndSourcesApproved` false until the identified rights/source issues have been resolved.
 
@@ -151,13 +153,13 @@ The Go tests cover offline reuse, component sharing across versions, failed-upgr
 
 Desktop coverage adds local preference persistence, unsupported profiles, unpublished package restrictions, prepared-folder install/repair/removal, cancellation before saving a revision, environment provenance, legacy history compatibility and advice after compiler changes. UI tests cover byte progress, cancellation, confirmation, partial-install cleanup and native dialog language ordering. A real Linux desktop API test installed a prepared folder and generated two Lily58 UF2s: 215.82 s compilation, 302.04 s including the local install. This does not measure an Internet download. Chromium checks in English/Portuguese at 1440/900px found no horizontal overflow. Windows desktop API and full app CI are retained on the draft PR; hardware and clean end-user machines remain separate tests.
 
-`TestDesktopIntegratedDownloadBuild` exercises a fresh installation through the real desktop build API: a local HTTPS fixture serves the exact component bytes, the first-build consent is accepted, three archives are downloaded once, and two valid Lily58 UF2s are generated. After stopping the server, a reopened app service reuses the environment without a local-package directory. The Linux run took 326.14 s including transfer, extraction and compilation; local HTTPS throughput is not an Internet-download benchmark. Windows CI exercises this same automatic-download path with its own produced packages in an isolated service. Production entries remain unpublished until the separate distribution review and activation are complete.
+`TestDesktopIntegratedDownloadBuild` exercises a fresh installation through the real desktop build API: a local HTTPS fixture serves the exact component bytes, the first-build consent is accepted, three archives are downloaded once, and two valid Lily58 UF2s are generated. After stopping the server, a reopened app service reuses the environment without a local-package directory. The Linux run took 326.14 s including transfer, extraction and compilation; local HTTPS throughput is not an Internet-download benchmark. Windows CI exercises this same automatic-download path with its own produced packages in an isolated service. Published entries are enabled only after the separate distribution review and activation checks.
 
 Distribution tests cover corrupt/changed assets, provenance mismatch, incomplete platform/asset lists, unsafe notice inputs, preservation of existing outputs, draft-only uploads, remote-release mismatches and anonymous catalog verification. They use synthetic archives and mocked release APIs; ordinary tests never upload or publish anything.
 
 After publication and registry activation, the manually dispatched **Published native compiler download** workflow tests a fresh Linux and Windows host against the real embedded URLs/pins. `TestDesktopIntegratedPublicDownloadBuild` refuses unpublished entries and local package overrides. It downloads/prepares tools, compiles Lily58, reopens the service and compiles again with the environment HTTP client rejecting downloads, comparing both UF2s. The local HTTPS integration test exercises the same rebuild path before publication. This workflow tests the headless desktop API, not the graphical first-download prompt or physical hardware; ordinary CI keeps these large downloads opt-in.
 
-The registered **Native firmware prototype** workflow can also invoke that smoke from the PR branch with dispatch inputs `native: false` and `public_download: true`, before the new workflow is available on the default branch. Run it only after the embedded entries are enabled and their public source URLs are verified. The local HTTPS installation/reopen/recompile run passed in 364.14 s total (227.55 s for first installation/build); both offline UF2s matched their first build.
+The registered **Native firmware prototype** workflow can also invoke that smoke from the PR branch with dispatch inputs `native: false` and `public_download: true`, before the new workflow is available on the default branch. This download-only dispatch skips duplicate app checks; the normal PR CI still validates the exact app commit. Run it only after the embedded entries are enabled and their public source URLs are verified. The local HTTPS installation/reopen/recompile run passed in 364.14 s total (227.55 s for first installation/build); both offline UF2s matched their first build.
 
 For a real package lifecycle test:
 

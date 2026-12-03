@@ -14,9 +14,9 @@ A exportação `.keymap` inclui `.conf`, `build.yaml`, headers e arquivos auxili
 
 ## Flags e transportes
 
-Em **Configurações → Aplicativo → Compilador do firmware**, escolha Docker (padrão) ou **Integrado (experimental)** para este computador. A compilação integrada está em desenvolvimento para os perfis nRF52840 compatíveis de Linux/Windows; os pacotes públicos ainda não foram publicados. O teste exige uma pasta de pacotes preparados correspondente ao catálogo fixado no app. Consulte o [experimento de ambientes](../../native-environments) para instalação, gerenciamento de espaço e limitações atuais. Essa preferência não altera o JSON exportado do teclado. Com estes pacotes iniciais, compilações com ZMK Studio/nanopb ou módulos externos ainda precisam de Docker.
+Em **Configurações → Aplicativo → Compilador do firmware**, escolha Docker (padrão) ou **Integrado (experimental)** para este computador. A compilação integrada está disponível na beta completa do aplicativo para os perfis nRF52840 compatíveis de Linux/Windows. O próprio app baixa e verifica as ferramentas privadas após a confirmação do primeiro download; esse método dispensa Docker e pasta de pacotes preparados. Consulte o [experimento de ambientes](../../native-environments) para instalação, gerenciamento de espaço e limitações atuais. Essa preferência não altera o JSON exportado do teclado. Com estes pacotes iniciais, compilações com ZMK Studio/nanopb ou módulos externos ainda precisam de Docker.
 
-O painel do compilador agrupa tamanhos de download/disco e ações; os identificadores técnicos ficam em **Detalhes do compilador**. A seleção manual de pacotes locais é exclusiva do protótipo atual; o app gerencia a pasta de instalação.
+O painel do compilador agrupa tamanhos de download/disco e ações; os identificadores técnicos ficam em **Detalhes do compilador**. A seleção manual de pacotes locais é reservada aos protótipos não publicados dos mantenedores; a beta gerencia os downloads e a pasta de instalação.
 
 O método de compilação é salvo separadamente do projeto do teclado. Salve as alterações nas flags antes de fechar o app. Se o projeto restaurado for incompatível com a preferência integrada salva, o seletor pede um método compatível; a compilação fica bloqueada até ajustar a configuração ou escolher Docker.
 

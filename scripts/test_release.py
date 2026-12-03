@@ -31,6 +31,8 @@ class ReleaseTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             installed = root / "data with spaces/z-mapflow/z-mapflow"
             self.assertEqual(installed.read_bytes(), binary.read_bytes())
+            for notice in (folder / "licenses").iterdir():
+                self.assertEqual((installed.parent / "licenses" / notice.name).read_bytes(), notice.read_bytes())
             desktop = (root / "data with spaces/applications/z-mapflow.desktop").read_text()
             self.assertIn(f'Exec="{installed}"', desktop)
             self.assertTrue((root / "home/.local/bin/z-mapflow").is_symlink())

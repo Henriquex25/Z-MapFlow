@@ -28,7 +28,7 @@ Se o CI desse commit estiver em andamento ou tiver falhado, a geração para ant
 
 Drafts e pré-releases ficam fora do atualizador. Depois da publicação como **Latest**, os apps consultam a versão ao iniciar e oferecem atualização quando ela é maior que a versão embutida. Um app que já está em `0.1.0` não oferece atualização para `0.1.0`; use uma versão superior para as próximas mudanças.
 
-Não reutilize uma versão publicada nem mova sua tag. Para corrigir um pacote, publique uma versão nova. Esse fluxo aceita somente versões estáveis `MAJOR.MINOR.PATCH`.
+Não reutilize uma versão publicada nem mova sua tag. Para corrigir um pacote, publique uma versão nova. O fluxo estável usa `MAJOR.MINOR.PATCH`; betas e versões candidatas seguem o fluxo separado abaixo.
 
 ## Assets
 

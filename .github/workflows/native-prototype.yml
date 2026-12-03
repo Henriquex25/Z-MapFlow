@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       native:
-        description: Run the full native package/build smoke (app checks always run)
+        description: Run the full native package/build smoke
         type: boolean
         default: true
       public_download:
@@ -32,7 +32,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.public_download
     uses: ./.github/workflows/native-download-smoke.yml
   application-checks:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && !inputs.public_download
     uses: ./.github/workflows/ci.yml
   windows:
     if: github.event_name != 'workflow_dispatch' || inputs.native
