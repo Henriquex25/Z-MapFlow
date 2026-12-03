@@ -25,7 +25,6 @@ jobs:
     env:
       CGO_ENABLED: ${{ matrix.cgo }}
       ZMAPFLOW_NATIVE_PUBLIC_PACKAGES: '1'
-      ZMAPFLOW_NATIVE_TEST_ROOT: ${{ runner.temp }}/native-public-desktop
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
@@ -41,19 +40,23 @@ jobs:
         run: python -c "from pathlib import Path; p=Path('frontend/dist'); p.mkdir(parents=True,exist_ok=True); (p/'native-public-test.txt').write_text('Headless desktop API test')"
       - name: Download embedded public packages and compile, then reopen and compile offline
         if: runner.os == 'Linux'
+        env:
+          ZMAPFLOW_NATIVE_TEST_ROOT: ${{ runner.temp }}/native-public-desktop
         run: go test -tags webkit2_41 . -run '^TestDesktopIntegratedPublicDownloadBuild$' -v -count=1 -timeout 30m
       - name: Download embedded public packages and compile, then reopen and compile offline
         if: runner.os == 'Windows'
+        env:
+          ZMAPFLOW_NATIVE_TEST_ROOT: ${{ runner.temp }}/native-public-desktop
         run: go test . -run '^TestDesktopIntegratedPublicDownloadBuild$' -v -count=1 -timeout 30m
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: native-public-${{ matrix.platform }}-results
           path: |
-            ${{ env.ZMAPFLOW_NATIVE_TEST_ROOT }}/builds/**/build.log
-            ${{ env.ZMAPFLOW_NATIVE_TEST_ROOT }}/builds/**/result.json
-            ${{ env.ZMAPFLOW_NATIVE_TEST_ROOT }}/builds/**/native-environment.json
-            ${{ env.ZMAPFLOW_NATIVE_TEST_ROOT }}/builds/**/native-configs/*
-            ${{ env.ZMAPFLOW_NATIVE_TEST_ROOT }}/builds/**/artifacts/*
+            ${{ runner.temp }}/native-public-desktop/builds/**/build.log
+            ${{ runner.temp }}/native-public-desktop/builds/**/result.json
+            ${{ runner.temp }}/native-public-desktop/builds/**/native-environment.json
+            ${{ runner.temp }}/native-public-desktop/builds/**/native-configs/*
+            ${{ runner.temp }}/native-public-desktop/builds/**/artifacts/*
           include-hidden-files: true
           retention-days: 7
