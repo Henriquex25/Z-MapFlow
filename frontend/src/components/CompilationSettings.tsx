@@ -228,6 +228,7 @@ export function CompilationSettings() {
             {progress?.component && `· ${progress.component}`}
           </p>
           <progress
+            className="compiler-preparation-progress"
             aria-label={tr("Environment preparation")}
             {...(progress && progress.total > 0
               ? { value: progress.bytes, max: progress.total }

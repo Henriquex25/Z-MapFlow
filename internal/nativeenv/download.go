@@ -12,6 +12,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Progress struct {
@@ -118,14 +119,22 @@ func hashFile(ctx context.Context, file *os.File) (string, error) {
 type progressWriter struct {
 	write func(Progress)
 	state Progress
+	last  time.Time
 }
 
 func (w *progressWriter) Write(p []byte) (int, error) {
-	w.state.Bytes += int64(len(p))
-	if w.write != nil {
+	w.advance(int64(len(p)), false)
+	return len(p), nil
+}
+
+func (w *progressWriter) advance(bytes int64, force bool) {
+	w.state.Bytes += bytes
+	if w.write != nil && (force || w.last.IsZero() || time.Since(w.last) >= 100*time.Millisecond) {
+		if w.state.Bytes > 0 {
+			w.last = time.Now()
+		}
 		w.write(w.state)
 	}
-	return len(p), nil
 }
 
 func (m *Manager) download(ctx context.Context, raw string, c Component, filename string, progress func(Progress)) error {
@@ -174,7 +183,9 @@ func (m *Manager) download(ctx context.Context, raw string, c Component, filenam
 		}
 		remaining := c.DownloadBytes - offset
 		counter := &progressWriter{write: progress, state: Progress{Stage: "download", Component: c.Kind, Bytes: offset, Total: c.DownloadBytes}}
+		counter.advance(0, true)
 		copied, err := io.Copy(io.MultiWriter(file, counter), io.LimitReader(response.Body, remaining+1))
+		counter.advance(0, true)
 		if err != nil {
 			return err // Keep a resumable partial file on cancellation/disconnection.
 		}
@@ -185,7 +196,12 @@ func (m *Manager) download(ctx context.Context, raw string, c Component, filenam
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	actual, err := hashFile(ctx, file)
+	counter := &progressWriter{write: progress, state: Progress{Stage: "verify", Component: c.Kind, Total: c.DownloadBytes}}
+	counter.advance(0, true)
+	hash := sha256.New()
+	_, err = io.Copy(io.MultiWriter(hash, counter), contextReader{ctx, file})
+	counter.advance(0, true)
+	actual := hex.EncodeToString(hash.Sum(nil))
 	if err != nil {
 		return err
 	}

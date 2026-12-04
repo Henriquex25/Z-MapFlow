@@ -29,6 +29,10 @@ type componentIndex struct {
 // Extract into an unpublished directory. os.Root bounds every filesystem access;
 // explicit path/link checks additionally keep each archive inside its own kind.
 func extract(ctx context.Context, archive, destination string, c Component, upstream ...string) error {
+	return extractProgress(ctx, archive, destination, c, nil, upstream...)
+}
+
+func extractProgress(ctx context.Context, archive, destination string, c Component, progress func(Progress), upstream ...string) error {
 	if len(upstream) != len(c.Upstream) {
 		return fmt.Errorf("missing upstream archives")
 	}
@@ -37,7 +41,9 @@ func extract(ctx context.Context, archive, destination string, c Component, upst
 		return err
 	}
 	defer root.Close()
-	state := assembly{ctx: ctx, root: root, component: c, seen: map[string]bool{}}
+	counter := &progressWriter{write: progress, state: Progress{Stage: "extract", Component: c.Kind, Total: c.UnpackedBytes}}
+	counter.advance(0, true)
+	state := assembly{ctx: ctx, root: root, component: c, seen: map[string]bool{}, progress: counter}
 	file, err := os.Open(archive)
 	if err != nil {
 		return err
@@ -59,7 +65,11 @@ func extract(ctx context.Context, archive, destination string, c Component, upst
 			return err
 		}
 	}
-	return state.finish()
+	if err := state.finish(); err != nil {
+		return err
+	}
+	counter.advance(0, true)
+	return nil
 }
 
 func componentReady(base string, c Component) error {

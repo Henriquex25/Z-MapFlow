@@ -1,7 +1,7 @@
 package firmware
 
-// This opt-in provider is an experiment, not an application preference. The
-// shipping desktop still uses Docker. See docs/native-build-prototype.md.
+// This provider runs the experimental integrated compiler with private tools.
+// Docker remains available. See docs/native-build-prototype.md.
 import (
 	"context"
 	"encoding/hex"
@@ -24,6 +24,7 @@ import (
 type NativePrototypeProvider struct {
 	BundleRoot string
 	CacheRoot  string
+	BuildRoot  string
 	managed    *nativeenv.Installed
 	lease      *nativeenv.Lease
 }
@@ -57,6 +58,13 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 		if !nativeenv.CompilerPathCompatible(cache) || !nativeenv.CompilerPathCompatible(workspace) || !nativeenv.CompilerPathCompatible(sdk) {
 			return fmt.Errorf("managed compiler paths are incompatible")
 		}
+	}
+	buildRoot := n.BuildRoot
+	if buildRoot == "" {
+		buildRoot = filepath.Join(cache, "build")
+	}
+	if n.managed != nil && !nativeenv.CompilerBuildPathCompatible(buildRoot) {
+		return fmt.Errorf("managed compiler output path leaves insufficient room for generated dependencies")
 	}
 	data, err := os.ReadFile(manifestPath)
 	if err != nil {
@@ -211,7 +219,7 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 			case "-s":
 				args[i] = filepath.ToSlash(filepath.Join(workspace, "zmk", "app"))
 			case "-d":
-				args[i] = filepath.ToSlash(filepath.Join(cache, args[i]))
+				args[i] = filepath.ToSlash(filepath.Join(buildRoot, variant.ID, target.ID))
 			}
 		}
 		args = append([]string{"-I", "-B", "-X", "utf8", "-m", "west"}, args[1:]...)
@@ -226,7 +234,7 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 			args = append(args, "-DZMK_EXTRA_MODULES="+filepath.ToSlash(config))
 		}
 		buildErr := run(args...)
-		configuration := filepath.Join(cache, "build", variant.ID, target.ID, "zephyr", ".config")
+		configuration := filepath.Join(buildRoot, variant.ID, target.ID, "zephyr", ".config")
 		if info, statErr := os.Stat(configuration); statErr == nil && info.Mode().IsRegular() {
 			configDir := filepath.Join(dir, "native-configs")
 			captureErr := os.MkdirAll(configDir, 0700)
@@ -240,7 +248,7 @@ func (n NativePrototypeProvider) Run(ctx context.Context, dir string, p models.P
 		if err = buildErr; err != nil {
 			return fmt.Errorf("native target %s: %w", target.ID, err)
 		}
-		source := filepath.Join(cache, "build", variant.ID, target.ID, "zephyr", "zmk.uf2")
+		source := filepath.Join(buildRoot, variant.ID, target.ID, "zephyr", "zmk.uf2")
 		if err = copyNativeFile(source, filepath.Join(dir, "artifacts", target.Artifact), 0600); err != nil {
 			return err
 		}

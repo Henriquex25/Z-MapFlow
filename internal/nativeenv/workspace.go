@@ -54,7 +54,14 @@ func CompilerPathCompatible(name string) bool {
 	return name != ""
 }
 
+// CompilerBuildPathCompatible reserves space for Zephyr's generated target and
+// object/dependency names. ASCII alone does not protect GCC from MAX_PATH.
+func CompilerBuildPathCompatible(name string) bool {
+	return CompilerPathCompatible(name) && (runtime.GOOS != "windows" || len(name) <= 72)
+}
+
 type CompilerPaths struct {
+	Build      string            `json:"build"`
 	Cache      string            `json:"cache"`
 	Components map[string]string `json:"components"`
 	Temporary  bool              `json:"temporary"`
@@ -113,11 +120,11 @@ func (l *Lease) PrepareCompilerPaths(ctx context.Context, progress func(Progress
 	if err := l.live(); err != nil {
 		return CompilerPaths{}, err
 	}
-	paths := CompilerPaths{Cache: l.Workspace, Components: map[string]string{}}
+	paths := CompilerPaths{Cache: l.Workspace, Build: filepath.Join(l.Workspace, "build"), Components: map[string]string{}}
 	for kind, name := range l.Components {
 		paths.Components[kind] = name
 	}
-	if CompilerPathCompatible(paths.Cache) && CompilerPathCompatible(paths.Components["sdk"]) && CompilerPathCompatible(paths.Components["sources"]) {
+	if CompilerPathCompatible(paths.Cache) && CompilerBuildPathCompatible(paths.Build) && CompilerPathCompatible(paths.Components["sdk"]) && CompilerPathCompatible(paths.Components["sources"]) {
 		return paths, nil
 	}
 	var lastErr error
@@ -131,6 +138,10 @@ func (l *Lease) PrepareCompilerPaths(ctx context.Context, progress func(Progress
 		}
 		record := workspaceRecord{Schema: 1, Token: hex.EncodeToString(token[:]), Profile: l.ID}
 		record.Path = filepath.Join(base, "zmapflow-native-"+record.Token)
+		if !CompilerBuildPathCompatible(filepath.Join(record.Path, "b")) || !CompilerPathCompatible(filepath.Join(record.Path, "cache")) {
+			lastErr = fmt.Errorf("temporary base leaves insufficient room for compiler output paths")
+			continue
+		}
 		journal := filepath.Join(l.root, "tmp", "workspace-"+record.Token+".json")
 		if err := storage.AtomicJSON(journal, record); err != nil {
 			return CompilerPaths{}, err
@@ -161,8 +172,18 @@ func (l *Lease) PrepareCompilerPaths(ctx context.Context, progress func(Progress
 			continue
 		}
 		l.external = append(l.external, leasedWorkspace{record: record, journal: journal, file: file})
-		paths.Cache, paths.Temporary = filepath.Join(record.Path, "cache"), true
+		paths.Temporary = true
+		if !CompilerPathCompatible(paths.Cache) {
+			paths.Cache = filepath.Join(record.Path, "cache")
+		}
+		paths.Build = filepath.Join(record.Path, "b")
+		if progress != nil {
+			progress(Progress{Stage: "workspace", Component: "build"})
+		}
 		for _, kind := range []string{"sdk", "sources"} {
+			if CompilerPathCompatible(paths.Components[kind]) {
+				continue
+			}
 			if progress != nil {
 				progress(Progress{Stage: "workspace", Component: kind})
 			}

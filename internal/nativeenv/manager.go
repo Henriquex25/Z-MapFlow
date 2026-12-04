@@ -358,7 +358,7 @@ func (m *Manager) Install(ctx context.Context, source Source, req Requirement, r
 		if err != nil {
 			return Installed{}, err
 		}
-		err = extract(ctx, archive, componentStage, c, upstream...)
+		err = extractProgress(ctx, archive, componentStage, c, progress, upstream...)
 		if err == nil {
 			err = replaceDirectory(componentStage, base)
 		}

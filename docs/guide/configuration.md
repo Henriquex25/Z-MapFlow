@@ -18,6 +18,8 @@ Exported `.keymap` bundles include the generated `.conf`, `build.yaml`, headers 
 
 The compiler panel groups download/disk sizes and actions; technical identifiers are under **Compiler details**. Manual local-package selection is reserved for unpublished maintainer prototypes; the beta manages its installation directory and downloads.
 
+Compiler preparation shows byte progress during download, verification and extraction. Other preparation stages show an activity indicator. On Windows, generated build files automatically use a short temporary path when necessary, while compatible installed tools and the runtime cache are reused.
+
 The build method is saved separately from the keyboard project. Save firmware-flag changes before closing the app. If the restored project is incompatible with the saved integrated preference, the selector asks for a compatible method; compilation stays blocked until the configuration is compatible or you choose Docker.
 
 In **Settings**, configure available options and additional Kconfig flags such as `CONFIG_ZMK_STUDIO=y`. The Studio USB preset applies the required flags and snippet to the central target. Confirm controller compatibility.

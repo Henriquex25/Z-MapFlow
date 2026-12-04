@@ -18,6 +18,8 @@ Em **Configurações → Aplicativo → Compilador do firmware**, escolha Docker
 
 O painel do compilador agrupa tamanhos de download/disco e ações; os identificadores técnicos ficam em **Detalhes do compilador**. A seleção manual de pacotes locais é reservada aos protótipos não publicados dos mantenedores; a beta gerencia os downloads e a pasta de instalação.
 
+A preparação do compilador mostra progresso em bytes no download, na verificação e na extração. As demais etapas mostram um indicador de atividade. No Windows, os arquivos gerados usam automaticamente uma pasta temporária curta quando necessário; as ferramentas instaladas e o cache do runtime continuam sendo reutilizados quando compatíveis.
+
 O método de compilação é salvo separadamente do projeto do teclado. Salve as alterações nas flags antes de fechar o app. Se o projeto restaurado for incompatível com a preferência integrada salva, o seletor pede um método compatível; a compilação fica bloqueada até ajustar a configuração ou escolher Docker.
 
 Na aba **Configurações**, ajuste as opções disponíveis e as flags Kconfig adicionais, por exemplo `CONFIG_ZMK_STUDIO=y`. O preset Studio USB configura o alvo central e o snippet necessário; revise a compatibilidade da sua controladora.

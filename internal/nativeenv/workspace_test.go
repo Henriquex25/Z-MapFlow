@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -280,5 +281,73 @@ func TestCrashedPreparationWorkspaceIsRecoveredOnNextOperation(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Dir(cache)); !os.IsNotExist(err) {
 		t.Fatal("orphan compiler workspace remained", err)
+	}
+}
+
+func TestWindowsProfileUsesShortOutputsWithoutMovingToolsOrRuntimeCache(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows MAX_PATH regression")
+	}
+	bases := compatibleTempBases()
+	if len(bases) == 0 {
+		t.Fatal("no compatible temporary base")
+	}
+	parent, err := os.MkdirTemp(bases[0], "zne-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer removeTree(parent)
+	// Same installed-store length as C:\Users\Henrique\AppData\Roaming\z-mapflow\native-environments.
+	if len(parent) >= 62 {
+		t.Fatal("fixture parent must be short")
+	}
+	root := filepath.Join(parent, strings.Repeat("p", 63-len(parent)-1))
+	m, installed := workspaceFixture(t, root)
+	lease, err := m.Acquire(installed.ID, Requirement{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Close()
+	if !CompilerPathCompatible(installed.Workspace) {
+		t.Fatal("fixture must pass the old ASCII/length check")
+	}
+	dependency := filepath.FromSlash("zephyr/subsys/bluetooth/controller/ll_sw/nordic/CMakeFiles/subsys__bluetooth__controller__ll_sw__nordic.dir/hal/nrf5/radio/radio.c.obj.d")
+	original := filepath.Join(installed.Workspace, "build", "nice_nano_v2", "right", dependency)
+	if len(original) != 260 {
+		t.Fatalf("fixture did not reproduce reported 260-character path: %d", len(original))
+	}
+	paths, err := lease.PrepareCompilerPaths(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !paths.Temporary || paths.Cache != installed.Workspace {
+		t.Fatal("runtime cache was moved unnecessarily", paths)
+	}
+	for _, kind := range []string{"sdk", "sources", "runtime"} {
+		if paths.Components[kind] != installed.Components[kind] {
+			t.Fatal("installed tools copied unnecessarily", kind)
+		}
+	}
+	for _, target := range []struct{ variant, side string }{{"nice_nano_v2", "right"}, {"nice_nano_v2_dongle", "dongle"}} {
+		generated := filepath.Join(paths.Build, target.variant, target.side, dependency)
+		if len(generated) >= 260 {
+			t.Fatal("short output still exceeds GCC path budget", generated)
+		}
+	}
+	os.MkdirAll(paths.Build, 0700)
+	os.WriteFile(filepath.Join(paths.Build, "generated"), []byte("output"), 0600)
+	os.MkdirAll(paths.Cache, 0700)
+	os.WriteFile(filepath.Join(paths.Cache, "keep-runtime"), []byte("keep"), 0600)
+	if err := lease.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(paths.Build); !os.IsNotExist(err) {
+		t.Fatal("temporary outputs remained", err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.Cache, "keep-runtime")); err != nil {
+		t.Fatal("cleanup removed persistent runtime", err)
+	}
+	if err := m.Verify(context.Background(), installed.ID); err != nil {
+		t.Fatal(err)
 	}
 }

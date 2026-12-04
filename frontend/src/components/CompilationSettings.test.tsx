@@ -236,3 +236,25 @@ it("requires a compatible method when reopening an unsupported project with an i
     useKeyboardStore.getState().project,
   );
 });
+
+it("replaces completed download progress with measured extraction and active preparation", async () => {
+  state.provider = "native";
+  state.busy = true;
+  state.operation = {
+    action: "install",
+    status: "running",
+    error: "",
+    progress: { stage: "download", component: "runtime", bytes: 100, total: 100 },
+  };
+  render(<CompilationSettings />);
+  const progress = await screen.findByRole("progressbar", { name: "Environment preparation" });
+  expect(progress).toHaveAttribute("value", "100");
+  state.operation.progress = { stage: "extract", component: "runtime", bytes: 50, total: 200 };
+  await screen.findByText(/^Installing compiler packages/);
+  expect(progress).toHaveAttribute("value", "50");
+  expect(progress).toHaveAttribute("max", "200");
+  state.operation.progress = { stage: "workspace", component: "build", bytes: 0, total: 0 };
+  await screen.findByText(/^Preparing compiler workspace/);
+  expect(progress).not.toHaveAttribute("value");
+  expect(progress).toHaveClass("compiler-preparation-progress");
+});

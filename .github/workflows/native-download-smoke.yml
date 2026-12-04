@@ -46,6 +46,7 @@ jobs:
       - name: Download embedded public packages and compile, then reopen and compile offline
         if: runner.os == 'Windows'
         env:
+          ZMAPFLOW_NATIVE_WINDOWS_PROFILE: '1'
           ZMAPFLOW_NATIVE_TEST_ROOT: ${{ runner.temp }}/native-public-desktop
         run: go test . -run '^TestDesktopIntegratedPublicDownloadBuild$' -v -count=1 -timeout 30m
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -53,10 +54,11 @@ jobs:
         with:
           name: native-public-${{ matrix.platform }}-results
           path: |
-            ${{ runner.temp }}/native-public-desktop/builds/**/build.log
-            ${{ runner.temp }}/native-public-desktop/builds/**/result.json
-            ${{ runner.temp }}/native-public-desktop/builds/**/native-environment.json
-            ${{ runner.temp }}/native-public-desktop/builds/**/native-configs/*
-            ${{ runner.temp }}/native-public-desktop/builds/**/artifacts/*
+            ${{ runner.temp }}/native-public-desktop/**/build.log
+            ${{ runner.temp }}/native-public-desktop/**/result.json
+            ${{ runner.temp }}/native-public-desktop/**/native-environment.json
+            ${{ runner.temp }}/native-public-desktop/**/native-workspace.json
+            ${{ runner.temp }}/native-public-desktop/**/native-configs/*
+            ${{ runner.temp }}/native-public-desktop/**/artifacts/*
           include-hidden-files: true
           retention-days: 7

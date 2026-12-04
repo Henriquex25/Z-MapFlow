@@ -160,6 +160,7 @@ export function BuildPanel({
         shown.stage.startsWith("environment_") && (
           <div role="status" className="mt-3">
             <progress
+              className="compiler-preparation-progress"
               aria-label={tr("Environment preparation")}
               {...(shown.preparation.total > 0
                 ? { value: shown.preparation.bytes, max: shown.preparation.total }

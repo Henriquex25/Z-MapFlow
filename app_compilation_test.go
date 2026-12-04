@@ -21,6 +21,7 @@ import (
 	"z-mapflow/internal/devices"
 	"z-mapflow/internal/devices/lily58"
 	"z-mapflow/internal/firmware"
+	"z-mapflow/internal/nativeenv"
 	"z-mapflow/internal/project"
 )
 
@@ -179,6 +180,20 @@ func testDesktopIntegratedBuild(t *testing.T, mode nativeDesktopMode) {
 	if root == "" {
 		root = t.TempDir()
 	}
+	profilePathTest := goruntime.GOOS == "windows" && mode == nativePublic && os.Getenv("ZMAPFLOW_NATIVE_WINDOWS_PROFILE") == "1"
+	if profilePathTest {
+		canonical, err := nativeenv.CanonicalPath(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(canonical) > 43 || len(canonical) == 42 {
+			t.Fatal("Windows profile regression requires a shorter isolated test root")
+		}
+		root = canonical
+		if len(root) < 43 {
+			root = filepath.Join(root, strings.Repeat("p", 43-len(root)-1))
+		}
+	}
 	a := compilerApp(t, root)
 	var pack compilation.EnvironmentPackage
 	if mode == nativePublic {
@@ -256,6 +271,29 @@ func testDesktopIntegratedBuild(t *testing.T, mode nativeDesktopMode) {
 		t.Fatal(err)
 	}
 	b := waitNativeDesktopBuild(t, a)
+	var runtimeReadyTime time.Time
+	if profilePathTest {
+		data, err := os.ReadFile(filepath.Join(root, "builds", b.ID, "native-workspace.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var paths nativeenv.CompilerPaths
+		if err := json.Unmarshal(data, &paths); err != nil {
+			t.Fatal(err)
+		}
+		if len(paths.Cache) != 98 || !paths.Temporary || !nativeenv.CompilerBuildPathCompatible(paths.Build) || paths.Build == filepath.Join(paths.Cache, "build") {
+			t.Fatal("Windows profile did not use short output paths and persistent runtime cache", paths)
+		}
+		if _, err := os.Stat(paths.Build); !os.IsNotExist(err) {
+			t.Fatal("temporary compiler outputs were not cleaned", err)
+		}
+		ready, err := os.Stat(filepath.Join(paths.Cache, ".runtime-ready"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		runtimeReadyTime = ready.ModTime()
+		t.Logf("Windows profile regression: persistent runtime path=%d characters; short output root=%d characters", len(paths.Cache), len(paths.Build))
+	}
 	t.Logf("first installation/build: %.2fs", time.Since(started).Seconds())
 	if download {
 		if consentCount != 1 {
@@ -326,6 +364,20 @@ func testDesktopIntegratedBuild(t *testing.T, mode nativeDesktopMode) {
 				after, err := os.ReadFile(next)
 				if err != nil || !bytes.Equal(before, after) {
 					t.Fatal("offline firmware differs from first build", artifact.TargetID, err)
+				}
+			}
+			if profilePathTest {
+				data, err := os.ReadFile(filepath.Join(root, "builds", offline.ID, "native-workspace.json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var paths nativeenv.CompilerPaths
+				if err := json.Unmarshal(data, &paths); err != nil {
+					t.Fatal(err)
+				}
+				ready, err := os.Stat(filepath.Join(paths.Cache, ".runtime-ready"))
+				if err != nil || !ready.ModTime().Equal(runtimeReadyTime) {
+					t.Fatal("offline build prepared the private runtime again", err)
 				}
 			}
 			t.Log("automatic install and reopened offline build produced identical UF2s")

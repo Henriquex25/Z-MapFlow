@@ -503,3 +503,51 @@ func TestProcessExitReleasesLeaseWithoutStaleLock(t *testing.T) {
 	}
 	lease.Close()
 }
+
+func TestInstallationReportsMeasuredVerificationAndExtraction(t *testing.T) {
+	f := newFixture(t)
+	manager := &Manager{Root: filepath.Join(t.TempDir(), "store"), AllowLoopbackHTTP: true}
+	var samples []Progress
+	if _, err := manager.Install(context.Background(), f.source(), Requirement{}, false, func(p Progress) { samples = append(samples, p) }); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"runtime", "sdk", "sources"} {
+		for _, stage := range []string{"verify", "extract"} {
+			partial, complete := false, false
+			for _, p := range samples {
+				if p.Component == kind && p.Stage == stage {
+					partial = partial || (p.Bytes > 0 && p.Bytes < p.Total)
+					complete = complete || (p.Total > 0 && p.Bytes == p.Total)
+				}
+			}
+			if !partial || !complete {
+				t.Fatalf("missing measured %s progress for %s", stage, kind)
+			}
+		}
+	}
+}
+
+func TestExtractionCanBeCancelledAndRetriedWithoutRedownloadingArchive(t *testing.T) {
+	f := newFixture(t)
+	manager := &Manager{Root: filepath.Join(t.TempDir(), "store"), AllowLoopbackHTTP: true}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, err := manager.Install(ctx, f.source(), Requirement{}, false, func(p Progress) {
+		if p.Stage == "extract" && p.Bytes > 0 {
+			cancel()
+		}
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatal("extraction ignored cancellation", err)
+	}
+	status, err := manager.Inspect()
+	if err != nil || len(status.Profiles) != 0 {
+		t.Fatal("cancelled extraction published a profile", status, err)
+	}
+	if _, err = manager.Install(context.Background(), f.source(), Requirement{}, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if f.counts()["runtime.tar.gz"] != 1 {
+		t.Fatal("retry fetched a complete retained archive again")
+	}
+}

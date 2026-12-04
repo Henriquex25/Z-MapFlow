@@ -27,6 +27,7 @@ type assembly struct {
 	seen      map[string]bool
 	links     []entry
 	total     int64
+	progress  *progressWriter
 }
 
 func (s *assembly) add(h *tar.Header, input io.Reader, prefix string, mergeDirs bool) error {
@@ -91,7 +92,7 @@ func (s *assembly) add(h *tar.Header, input io.Reader, prefix string, mergeDirs 
 			return err
 		}
 		hash := sha256.New()
-		n, err := io.Copy(io.MultiWriter(output, hash), io.LimitReader(contextReader{s.ctx, input}, h.Size))
+		n, err := io.Copy(io.MultiWriter(output, hash, s.progress), io.LimitReader(contextReader{s.ctx, input}, h.Size))
 		if err == nil && n != h.Size {
 			err = io.ErrUnexpectedEOF
 		}
@@ -296,6 +297,7 @@ func (s *assembly) resolveLinks() error {
 			return err
 		}
 		s.total += target.Bytes
+		s.progress.advance(target.Bytes, false)
 		for i := range s.entries {
 			if s.entries[i].Path == link.Path {
 				s.entries[i].Bytes, s.entries[i].SHA256, s.entries[i].Mode = target.Bytes, target.SHA256, target.Mode

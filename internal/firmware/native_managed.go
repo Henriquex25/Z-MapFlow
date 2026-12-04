@@ -104,6 +104,6 @@ func (n ManagedNativePrototypeProvider) RunProgress(ctx context.Context, dir str
 	}
 	inputs := lease.Installed
 	inputs.Components = paths.Components
-	provider := NativePrototypeProvider{BundleRoot: filepath.Dir(lease.Manifest), CacheRoot: paths.Cache, managed: &inputs, lease: lease}
+	provider := NativePrototypeProvider{BundleRoot: filepath.Dir(lease.Manifest), CacheRoot: paths.Cache, BuildRoot: paths.Build, managed: &inputs, lease: lease}
 	return provider.Run(ctx, dir, p, plugin, log)
 }
