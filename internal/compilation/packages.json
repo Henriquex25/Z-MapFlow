@@ -1,0 +1,53 @@
+[
+  {
+    "id": "3575a3f39f319755a987e102fa618f29983f8c1e3f7b6272958e199c18e924ac",
+    "platform": "linux/amd64",
+    "zmkRevision": "4dd95d7840eb3d5a3f59bb29fbf1ab054715ef85",
+    "boards": [
+      "nice_nano@2.0.0//zmk",
+      "xiao_ble//zmk"
+    ],
+    "toolchainId": "a93a1e451389cb4229b2c4046eefc5f7e01e8ef1a6de7c15699a120abfaf38bb",
+    "published": true,
+    "source": {
+      "url": "https://github.com/Henriquex25/Z-MapFlow/releases/download/native-env-2026-12-03/native-linux-amd64-catalog.json",
+      "sha256": "3575a3f39f319755a987e102fa618f29983f8c1e3f7b6272958e199c18e924ac"
+    },
+    "downloadBytes": 636877868,
+    "unpackedBytes": 1655494086
+  },
+  {
+    "id": "f257f9c82f8c6358b7bb6a17ce7a203c9cd19f54a4ae7084ac8f0634c7fc6f34",
+    "platform": "windows/amd64",
+    "zmkRevision": "4dd95d7840eb3d5a3f59bb29fbf1ab054715ef85",
+    "boards": [
+      "nice_nano@2.0.0//zmk",
+      "xiao_ble//zmk"
+    ],
+    "toolchainId": "08781e527a3d1dd726459e0850894aa827a62fe8bd3b420af3cf6f6681e77e87",
+    "published": true,
+    "source": {
+      "url": "https://github.com/Henriquex25/Z-MapFlow/releases/download/native-env-2026-12-03/native-windows-amd64-catalog.json",
+      "sha256": "f257f9c82f8c6358b7bb6a17ce7a203c9cd19f54a4ae7084ac8f0634c7fc6f34"
+    },
+    "downloadBytes": 722202050,
+    "unpackedBytes": 1942052841
+  },
+  {
+    "id": "1115ee206e82900f7cd22eef7875798767a7e5222f0797b8878f85afa4d0bdb5",
+    "platform": "windows/amd64",
+    "zmkRevision": "4dd95d7840eb3d5a3f59bb29fbf1ab054715ef85",
+    "boards": [
+      "nice_nano@2.0.0//zmk",
+      "xiao_ble//zmk"
+    ],
+    "toolchainId": "aa4242ca204bc7d3ed5d54507baafb7da2325cef8d1905624201d8f8fdf416ce",
+    "published": false,
+    "source": {
+      "url": "https://github.com/Henriquex25/Z-MapFlow/releases/download/native-env-2026-12-02/native-windows-amd64-catalog.json",
+      "sha256": "1115ee206e82900f7cd22eef7875798767a7e5222f0797b8878f85afa4d0bdb5"
+    },
+    "downloadBytes": 774696862,
+    "unpackedBytes": 1942517903
+  }
+]

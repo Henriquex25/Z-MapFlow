@@ -14,7 +14,7 @@ npm ci --prefix frontend
 python3 scripts/wails.py dev -tags webkit2_41
 ```
 
-Docker só é necessário para compilar firmware e executar a integração opt-in.
+O aplicativo continua usando Docker para compilar firmware, assim como a integração padrão. Edição e exportação de configurações não precisam dele.
 
 ## Verificações
 
@@ -48,6 +48,8 @@ ZMAPFLOW_DOCKER_TEST=1 go test ./internal/firmware -run '^TestDockerIntegration$
 ```
 
 Esse teste baixa dependências e compila os alvos; não faz flash. Nunca utilize um volume pessoal como destino de testes automatizados de gravação.
+
+O [protótipo de compilação nativa portátil](../../native-build-prototype) testa um pacote de ferramentas Linux sem alterar o provedor Docker do aplicativo. É um experimento para desenvolvimento, ainda não uma opção disponível na interface. As instruções técnicas estão em inglês.
 
 ## Desenvolvimento e validação no Windows
 

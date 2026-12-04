@@ -65,9 +65,11 @@ At startup, the app checks public stable GitHub releases. You can defer an updat
 
 ### Docker for firmware builds
 
-**Docker must be installed and running to compile keyboard firmware.** Install [Docker Engine or Docker Desktop](https://docs.docker.com/get-started/get-docker/) and start it before using **Build** or **Save and build**. The app needs access to the Docker daemon; Docker Desktop's active CLI context must be available to it.
+**The default build method requires Docker installed and running.** Install [Docker Engine or Docker Desktop](https://docs.docker.com/get-started/get-docker/) and start it before using **Build** or **Save and build**. The app needs access to the Docker daemon; Docker Desktop's active CLI context must be available to it.
 
 Editing and saving layouts, and importing/exporting keymaps, work without Docker. See the [firmware build guide](https://henriquex25.github.io/Z-MapFlow/guide/firmware).
+
+**Application beta:** [0.5.0-beta.2](https://github.com/Henriquex25/Z-MapFlow/releases/tag/v0.5.0-beta.2) includes an optional **Integrated (experimental)** compiler under Settings → Application for supported Linux/Windows nRF52840 profiles. It downloads private tools automatically on first preparation; Docker and a prepared package folder are not required for that method. Download the complete application beta manually and follow its test instructions. Stable update prompts do not include betas. See [managed native environments](docs/native-environments.md) for supported profiles, storage controls and limits.
 
 ### Installation problems
 

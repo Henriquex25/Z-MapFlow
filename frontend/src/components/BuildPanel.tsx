@@ -2,8 +2,11 @@ import { localizeMessage, tr, useLocale } from "../i18n";
 import { Toast } from "./Toast";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlashModal } from "./FlashModal";
-import type { Build, Plugin } from "../types/keyboard";
+import type { Build, Plugin, Project } from "../types/keyboard";
 import { api } from "../services/api";
+import { BuildEnvironment, buildMethod } from "./BuildEnvironment";
+import { preparationLabel, formatBytes } from "../utils/compiler";
+import { DockerRecoveryHint } from "./DockerRecoveryHint";
 
 const statusLabels: Record<string, string> = {
   running: "Building",
@@ -27,6 +30,8 @@ export function BuildPanel({
   onError,
   notice = "",
   onDismissNotice,
+  currentProject,
+  onOpenCompilationSettings,
 }: {
   build: Build | null;
   plugins: Plugin[];
@@ -34,6 +39,8 @@ export function BuildPanel({
   onError: (error: unknown) => void;
   notice?: string;
   onDismissNotice?: () => void;
+  currentProject?: Project;
+  onOpenCompilationSettings?: () => void;
 }) {
   const locale = useLocale();
   const [expanded, setExpanded] = useState(false);
@@ -97,12 +104,16 @@ export function BuildPanel({
         {shown && (
           <>
             <span className="hint">
-              {stageLabels[shown.stage]
-                ? tr(stageLabels[shown.stage])
-                : buildingTarget
-                  ? tr("Building {0}", tr(buildingTarget.name))
-                  : tr(shown.stage)}
+              {shown.environment?.provider.startsWith("native") &&
+              (shown.stage === "preparing" || shown.stage.startsWith("environment_"))
+                ? preparationLabel(shown.preparation?.stage ?? "")
+                : stageLabels[shown.stage]
+                  ? tr(stageLabels[shown.stage])
+                  : buildingTarget
+                    ? tr("Building {0}", tr(buildingTarget.name))
+                    : tr(shown.stage)}
             </span>
+            <BuildEnvironment build={shown} />
             <span className="badge">
               {tr("Revision")} {shown.revision.slice(0, 8)}
             </span>
@@ -144,10 +155,42 @@ export function BuildPanel({
           )}
         </div>
       </div>
-      {shown?.error && (
-        <p className="text-sm text-rose-300 mt-2" role="alert">
-          {localizeMessage(shown.error)}
-        </p>
+      {shown?.status === "running" &&
+        shown.preparation &&
+        shown.stage.startsWith("environment_") && (
+          <div role="status" className="mt-3">
+            <progress
+              className="compiler-preparation-progress"
+              aria-label={tr("Environment preparation")}
+              {...(shown.preparation.total > 0
+                ? { value: shown.preparation.bytes, max: shown.preparation.total }
+                : {})}
+            />
+            <span className="hint ml-2">
+              {shown.preparation.component}
+              {shown.preparation.total > 0 &&
+                ` · ${formatBytes(shown.preparation.bytes)} / ${formatBytes(shown.preparation.total)}`}
+            </span>
+          </div>
+        )}
+      {shown?.status === "failed" && shown.failureCode === "docker-unavailable" ? (
+        <DockerRecoveryHint
+          key={shown.id}
+          project={
+            currentProject?.pluginId === shown.pluginId &&
+            currentProject.variantId === shown.variantId
+              ? currentProject
+              : undefined
+          }
+          error={shown.error}
+          onOpenSettings={onOpenCompilationSettings}
+        />
+      ) : (
+        shown?.error && (
+          <p className="text-sm text-rose-300 mt-2" role="alert">
+            {localizeMessage(shown.error)}
+          </p>
+        )
       )}
       {exported && (
         <p className="hint mt-2">
@@ -167,6 +210,8 @@ export function BuildPanel({
             >
               {new Date(b.startedAt).toLocaleString(locale)} ·{" "}
               {tr(statusLabels[b.status] ?? b.status)} · {b.revision.slice(0, 8)}
+              {" · "}
+              {buildMethod(b)}
             </button>
           ))}
           {!history.length && <span className="hint">{tr("No previous builds.")}</span>}

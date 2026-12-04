@@ -1,0 +1,120 @@
+name: Native firmware prototype
+on:
+  workflow_dispatch:
+    inputs:
+      native:
+        description: Run the full native package/build smoke
+        type: boolean
+        default: true
+      public_download:
+        description: Test published embedded packages on Linux and Windows (requires publication)
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/native-prototype.yml'
+      - '.github/workflows/native-download-smoke.yml'
+      - 'scripts/native*'
+      - 'scripts/native-prototype/**'
+      - 'internal/firmware/**'
+      - 'internal/nativeenv/**'
+      - 'internal/compilation/**'
+      - 'app_compilation*'
+      - 'cmd/native-build-prototype/**'
+      - 'cmd/native-env-prototype/**'
+permissions:
+  contents: read
+concurrency:
+  group: native-prototype-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  public-download:
+    if: github.event_name == 'workflow_dispatch' && inputs.public_download
+    uses: ./.github/workflows/native-download-smoke.yml
+  application-checks:
+    if: github.event_name == 'workflow_dispatch' && !inputs.public_download
+    uses: ./.github/workflows/ci.yml
+  windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.native
+    name: Windows / private nRF52840 firmware toolchain
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      CGO_ENABLED: '0'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Check Windows process-tree cleanup and build standalone consumer
+        shell: pwsh
+        run: |
+          python -m unittest discover -s scripts -p 'test_native_release.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go test ./internal/nativeenv -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go test ./internal/firmware -run Native -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go build -o "$env:RUNNER_TEMP/native-env.exe" ./cmd/native-env-prototype
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go build -o "$env:RUNNER_TEMP/native-probe.exe" ./cmd/native-build-prototype
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Assemble private tools, SDK and pinned source modules
+        shell: pwsh
+        run: |
+          python scripts/native_windows_bundle.py --root "$env:RUNNER_TEMP/zmn-producer" --components "$env:RUNNER_TEMP/zmn-components" --discard-intermediates
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install packages, compile offline and move a portable environment
+        shell: pwsh
+        run: |
+          python scripts/native_environment_smoke.py --components "$env:RUNNER_TEMP/zmn-components" --manager "$env:RUNNER_TEMP/native-env.exe" --probe "$env:RUNNER_TEMP/native-probe.exe" --work "$env:RUNNER_TEMP/managed-native"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Stage unpublished release assets and exercise the desktop build API
+        shell: pwsh
+        run: |
+          python scripts/native_distribution.py "$env:RUNNER_TEMP/zmn-components" "$env:RUNNER_TEMP/native-distribution" --tag native-env-2026-12-03
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/native_notices.py "$env:RUNNER_TEMP/native-distribution"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:ZMAPFLOW_NATIVE_PREPARED = "$env:RUNNER_TEMP/native-distribution"
+          $env:ZMAPFLOW_NATIVE_TEST_ROOT = "$env:RUNNER_TEMP/desktop-native"
+          # This job exercises the Go desktop API without launching a webview.
+          # Full frontend production assets are built by the normal App CI.
+          New-Item -ItemType Directory -Force frontend/dist | Out-Null
+          Set-Content frontend/dist/native-api-test.txt 'Headless desktop API integration test'
+          go test . -run '^TestDesktopIntegratedDownloadBuild$' -v -count=1 -timeout 25m
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: native-windows-unpublished-packages
+          path: ${{ runner.temp }}/native-distribution/*
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: native-windows-prototype-results
+          path: |
+            ${{ runner.temp }}/managed-native/*.log
+            ${{ runner.temp }}/managed-native/*.json
+            ${{ runner.temp }}/managed-native/**/builds/**/build.log
+            ${{ runner.temp }}/managed-native/**/builds/**/result.json
+            ${{ runner.temp }}/managed-native/**/builds/**/native-environment.json
+            ${{ runner.temp }}/managed-native/**/builds/**/native-workspace.json
+            ${{ runner.temp }}/managed-native/**/builds/**/native-configs/*
+            ${{ runner.temp }}/managed-native/**/builds/**/artifacts/*
+            ${{ runner.temp }}/managed-native/effective/**
+            ${{ runner.temp }}/zmn-components/provenance/*
+            ${{ runner.temp }}/zmn-components/bundle.json
+            ${{ runner.temp }}/zmn-components/catalog.json
+            ${{ runner.temp }}/zmn-producer/package-sizes.json
+            ${{ runner.temp }}/desktop-native/builds/**/result.json
+            ${{ runner.temp }}/desktop-native/builds/**/native-environment.json
+            ${{ runner.temp }}/desktop-native/builds/**/native-configs/*
+            ${{ runner.temp }}/desktop-native/builds/**/artifacts/*
+          include-hidden-files: true
+          retention-days: 7

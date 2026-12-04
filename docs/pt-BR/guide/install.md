@@ -4,6 +4,10 @@
 
 O Z-MapFlow atende **Linux x86_64**, com **builds Windows x64 em testes iniciais**. O workflow manual atualizado gera pacotes dos dois sistemas; releases anteriores podem conter apenas Linux. O CI nativo do Windows verifica a compilação e o instalador; a validação com teclado físico no Windows continua pendente. macOS e Windows ARM64 ainda não têm pacotes.
 
+## Testar versões beta do aplicativo
+
+As betas são downloads manuais opcionais na [lista de releases](https://github.com/Henriquex25/Z-MapFlow/releases). Escolha uma release `v…-beta.N` com os pacotes do **aplicativo** Linux/Windows e siga as instruções de teste. Releases `native-env-*` contêm apenas ferramentas do compilador. A versão estável não oferece betas no atualizador; quem instala uma beta pode atualizar depois para a versão estável.
+
 ## Linux x86_64
 
 No Ubuntu, Pop!_OS ou Debian compatível, instale o runtime gráfico uma vez antes de executar o pacote baixado:

@@ -8,6 +8,12 @@ import { fixture } from "../test/fixtures";
 import { api } from "../services/api";
 vi.mock("../services/api", () => ({
   api: {
+    compilationStatus: vi.fn().mockResolvedValue({
+      provider: "docker",
+      busy: false,
+      store: { profiles: [], components: [], cacheBytes: 0 },
+      operation: { status: "", progress: {} },
+    }),
     listDiagnosticPorts: vi.fn(),
     getDiagnostics: vi.fn(),
     startDiagnostics: vi.fn(),

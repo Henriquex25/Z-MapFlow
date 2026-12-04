@@ -11,7 +11,7 @@ npm ci --prefix frontend
 python3 scripts/wails.py dev -tags webkit2_41
 ```
 
-Docker is needed for firmware builds and the opt-in integration test. If your existing environment uses WebKitGTK 4.0, omit `-tags webkit2_41` from Go/Wails commands.
+Docker is needed for firmware builds through the desktop app and the Docker integration test. If your existing environment uses WebKitGTK 4.0, omit `-tags webkit2_41` from Go/Wails commands.
 
 ## Checks
 
@@ -60,6 +60,8 @@ ZMAPFLOW_DOCKER_TEST=1 go test ./internal/firmware -run '^TestDockerIntegration$
 ```
 
 This downloads dependencies and compiles firmware without flashing hardware. Automated copy tests must use simulated volumes.
+
+An opt-in [portable native build experiment](../native-build-prototype) tests a prepared Linux toolchain without changing the desktop's Docker provider. It is developer work, not an available end-user build mode.
 
 ## Windows development and validation
 

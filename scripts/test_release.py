@@ -7,7 +7,7 @@ import tarfile
 import tempfile
 import unittest
 from package_release import package
-from project_version import current_version
+from project_version import current_version, numeric_version
 
 
 class ReleaseTest(unittest.TestCase):
@@ -31,6 +31,8 @@ class ReleaseTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             installed = root / "data with spaces/z-mapflow/z-mapflow"
             self.assertEqual(installed.read_bytes(), binary.read_bytes())
+            for notice in (folder / "licenses").iterdir():
+                self.assertEqual((installed.parent / "licenses" / notice.name).read_bytes(), notice.read_bytes())
             desktop = (root / "data with spaces/applications/z-mapflow.desktop").read_text()
             self.assertIn(f'Exec="{installed}"', desktop)
             self.assertTrue((root / "home/.local/bin/z-mapflow").is_symlink())
@@ -109,11 +111,14 @@ class WailsVersionTest(unittest.TestCase):
             original = '{"name":"test","info":{"productName":"Test"}}\n'
             config.write_text(original)
             def build(args, cwd):
-                self.assertEqual(json.loads(config.read_text())["info"]["productVersion"], current_version())
+                self.assertEqual(json.loads(config.read_text())["info"]["productVersion"], numeric_version(current_version()))
+                generated = root / "build/windows/installer/generated-version.nsh"
+                self.assertIn(current_version(), generated.read_text())
                 return 17
             with patch.object(wails, "ROOT", root), patch.object(wails.subprocess, "call", side_effect=build):
                 self.assertEqual(wails.run(["build"]), 17)
             self.assertEqual(config.read_text(), original)
+            self.assertFalse((root / "build/windows/installer/generated-version.nsh").exists())
 
     def test_native_metadata_preserves_concurrent_configuration_edits(self):
         from unittest.mock import patch

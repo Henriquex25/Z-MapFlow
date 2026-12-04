@@ -39,7 +39,7 @@ def smoke(installer: Path, binary: Path):
             version = subprocess.check_output([str(installed), "--version"], text=True, timeout=15).strip()
             if version != current_version():
                 raise RuntimeError("Installed version does not match VERSION")
-            notices = ("Fira-OFL.txt", "serial-BSD.txt", "Markdown-NOTICES.txt")
+            notices = ("Fira-OFL.txt", "serial-BSD.txt", "Markdown-NOTICES.txt", "compress-NOTICES.txt")
             if not (destination / "LICENSE").is_file() or any(not (destination / "licenses" / name).is_file() for name in notices):
                 raise RuntimeError("Required notices were not installed")
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, uninstall_key) as key:

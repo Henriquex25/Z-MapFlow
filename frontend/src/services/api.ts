@@ -1,7 +1,14 @@
 import { useAppPreferences } from "../i18n/preferences";
 import * as go from "../../wailsjs/go/main/App";
 import { models } from "../../wailsjs/go/models";
-import type { Project, Build, Session, Plugin, FlashPlan } from "../types/keyboard";
+import type {
+  Project,
+  Build,
+  Session,
+  Plugin,
+  FlashPlan,
+  CompilationState,
+} from "../types/keyboard";
 import { BrowserOpenURL, EventsOn } from "../../wailsjs/runtime/runtime";
 export type FlashProgress = {
   buildId: string;
@@ -21,6 +28,12 @@ async function native<T>(run: () => Promise<T>): Promise<T> {
   return run();
 }
 export const api = {
+  compilationStatus: (p: Project): Promise<CompilationState> => go.GetCompilationStatus(model(p)),
+  setCompilationProvider: (provider: string, p: Project) =>
+    go.SetCompilationProvider(provider, model(p)),
+  environmentAction: (action: string, p: Project, fromFolder = false) =>
+    native(() => go.StartEnvironmentAction(action, model(p), fromFolder)),
+  cancelEnvironmentAction: go.CancelEnvironmentAction,
   listDiagnosticPorts: go.ListDiagnosticPorts,
   getDiagnostics: go.GetDiagnostics,
   startDiagnostics: go.StartDiagnostics,
@@ -48,8 +61,8 @@ export const api = {
   newProject: (id: string): Promise<Session> => go.NewProject(id),
   plugins: (): Promise<Plugin[]> => go.ListPlugins(),
   save: (p: Project): Promise<Project> => go.SaveProject(model(p)),
-  saveAndBuild: (p: Project): Promise<Project> => go.SaveAndBuild(model(p)),
-  build: go.StartBuild,
+  saveAndBuild: (p: Project): Promise<Project> => native(() => go.SaveAndBuild(model(p))),
+  build: () => native(() => go.StartBuild()),
   status: (): Promise<Build | null> => go.GetBuildStatus(),
   cancelBuild: go.CancelBuild,
   listBuilds: go.ListBuilds,

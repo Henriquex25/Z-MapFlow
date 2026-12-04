@@ -6,6 +6,8 @@ import { api } from "../services/api";
 import { useKeyboardStore } from "../store/useKeyboardStore";
 import { fixture } from "../test/fixtures";
 import type { updates } from "../../wailsjs/go/models";
+// Load the real renderer before testing visibility, independent of chunk transform time.
+import "./ReleaseNotes";
 vi.mock("../services/api", () => ({
   api: {
     checkUpdates: vi.fn(),

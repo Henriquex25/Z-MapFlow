@@ -28,7 +28,7 @@ Se o CI desse commit estiver em andamento ou tiver falhado, a geração para ant
 
 Drafts e pré-releases ficam fora do atualizador. Depois da publicação como **Latest**, os apps consultam a versão ao iniciar e oferecem atualização quando ela é maior que a versão embutida. Um app que já está em `0.1.0` não oferece atualização para `0.1.0`; use uma versão superior para as próximas mudanças.
 
-Não reutilize uma versão publicada nem mova sua tag. Para corrigir um pacote, publique uma versão nova. Esse fluxo aceita somente versões estáveis `MAJOR.MINOR.PATCH`.
+Não reutilize uma versão publicada nem mova sua tag. Para corrigir um pacote, publique uma versão nova. O fluxo estável usa `MAJOR.MINOR.PATCH`; betas e versões candidatas seguem o fluxo separado abaixo.
 
 ## Assets
 
@@ -49,6 +49,12 @@ Baixe os assets do draft, instale num perfil temporário e confirme abertura, ve
 ## Fonte única da versão
 
 Altere apenas `VERSION` na raiz. A entrada do aplicativo incorpora esse arquivo; CLI, versão no cabeçalho, atualizador, metadados nativos e empacotamento leem esse valor. O workflow deriva a tag desse arquivo e deixa a publicação para revisão manual. Use `python3 scripts/wails.py build -tags webkit2_41` para gerar os metadados nativos a partir da versão central.
+
+## Pré-release completa do aplicativo
+
+Para testes da comunidade em uma branch de desenvolvimento, use `VERSION` com sufixo beta/rc (por exemplo `0.5.0-beta.1`) e escreva `docs/releases/0.5.0-beta.1.md`. Aguarde o CI desse commit exato e execute **Build release draft** nessa branch com **prerelease** marcado. O workflow gera os instaladores dos dois sistemas e um rascunho com essas notas. Confira os pacotes e publique com **Pre-release** marcado, sem alterar a versão **Latest**. Releases estáveis continuam exigindo CI de push aprovado na `main`.
+
+As pré-releases `native-env-*` fornecem ferramentas ao app, mas não contêm o aplicativo. A beta da comunidade deve incluir os instaladores e apontar para pacotes do compilador já disponíveis e verificados. Os participantes baixam a beta manualmente na [lista de releases](https://github.com/Henriquex25/Z-MapFlow/releases); o atualizador da versão estável não oferece betas. Quando a versão estável correspondente for publicada como Latest, a beta poderá atualizá-la normalmente, inclusive de `0.5.0-beta.1` para `0.5.0`.
 
 ## Notas da versão no app
 
