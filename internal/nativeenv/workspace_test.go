@@ -94,8 +94,13 @@ func TestCompatibleCompilerPathsKeepPersistentCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if paths.Temporary || paths.Cache != installed.Workspace {
-		t.Fatal("compatible store was copied unnecessarily", paths)
+	if paths.Cache != installed.Workspace || !CompilerBuildPathCompatible(paths.Build) {
+		t.Fatal("persistent runtime cache was moved or outputs are unsafe", paths)
+	}
+	for _, kind := range []string{"runtime", "sdk", "sources"} {
+		if paths.Components[kind] != installed.Components[kind] {
+			t.Fatal("compatible tools were copied unnecessarily", kind)
+		}
 	}
 	os.MkdirAll(filepath.Join(paths.Cache, "runtime"), 0700)
 	os.WriteFile(filepath.Join(paths.Cache, "runtime/partial"), []byte("partial preparation"), 0600)
