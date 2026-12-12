@@ -14,7 +14,7 @@ npm ci --prefix frontend
 python3 scripts/wails.py dev -tags webkit2_41
 ```
 
-Docker só é necessário para compilar firmware e executar a integração opt-in.
+Docker continua sendo o compilador padrão e recomendado; o aplicativo também oferece o método integrado experimental para perfis compatíveis. Edição e exportação de configurações não precisam de nenhum dos dois.
 
 ## Verificações
 
@@ -48,6 +48,8 @@ ZMAPFLOW_DOCKER_TEST=1 go test ./internal/firmware -run '^TestDockerIntegration$
 ```
 
 Esse teste baixa dependências e compila os alvos; não faz flash. Nunca utilize um volume pessoal como destino de testes automatizados de gravação.
+
+O [protótipo de compilação nativa portátil](../../native-build-prototype) originou o compilador integrado experimental, já disponível na interface para perfis compatíveis. As instruções técnicas estão em inglês.
 
 ## Desenvolvimento e validação no Windows
 

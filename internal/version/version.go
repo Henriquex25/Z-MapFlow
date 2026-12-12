@@ -11,12 +11,12 @@ import (
 var Version = "dev"
 var Commit = "unknown"
 
-var stableVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+var applicationVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(?:beta|rc)\.[1-9][0-9]*)?$`)
 
 func Set(source string) error {
 	value := strings.TrimSpace(source)
-	if !stableVersion.MatchString(value) {
-		return fmt.Errorf("VERSION must contain MAJOR.MINOR.PATCH without a v prefix")
+	if !applicationVersion.MatchString(value) {
+		return fmt.Errorf("VERSION must contain MAJOR.MINOR.PATCH, optionally followed by -beta.N or -rc.N, without a v prefix")
 	}
 	Version = value
 	return nil

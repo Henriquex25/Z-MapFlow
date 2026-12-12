@@ -1,4 +1,5 @@
 build/bin
+/build/native-prototype/
 node_modules
 frontend/dist
 
@@ -8,3 +9,4 @@ docs/.vitepress/dist/
 dist/
 __pycache__/
 build/windows/installer/tmp/
+build/windows/installer/generated-version.nsh

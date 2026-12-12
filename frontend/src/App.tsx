@@ -72,6 +72,8 @@ export default function App() {
   const { project, savedProject, initialProject, plugin, activeLayerId } = store;
   const [keyboardZoom, setKeyboardZoom] = useState(1);
   const [tab, setTab] = useState<(typeof tabs)[number]>("Layout");
+  const [settingsStartTab, setSettingsStartTab] = useState<"keyboard" | "application">("keyboard");
+  const [compilerSettingsVisit, setCompilerSettingsVisit] = useState(0);
   const paletteTarget = usePalettePicker((s) => s.target);
   useEffect(() => {
     usePalettePicker.getState().clear();
@@ -482,7 +484,10 @@ export default function App() {
                     title={tr(t)}
                     aria-current={tab === t ? "page" : undefined}
                     key={t}
-                    onClick={() => setTab(t)}
+                    onClick={() => {
+                      setSettingsStartTab("keyboard");
+                      setTab(t);
+                    }}
                   >
                     <Icon size={19} aria-hidden="true" />
                     <span className="workspace-tab-label">{tr(t)}</span>
@@ -588,7 +593,10 @@ export default function App() {
               ) : tab === "Conditional layers" ? (
                 <ConditionalLayersEditor />
               ) : (
-                <SettingsEditor />
+                <SettingsEditor
+                  key={`${settingsStartTab}-${compilerSettingsVisit}`}
+                  initialTab={settingsStartTab}
+                />
               )}
             </main>
           </WorkspaceSplit>
@@ -731,6 +739,12 @@ export default function App() {
         plugins={plugins}
         currentRevision={savedProject?.revision || ""}
         onError={report}
+        currentProject={project ?? undefined}
+        onOpenCompilationSettings={() => {
+          setCompilerSettingsVisit((v) => v + 1);
+          setSettingsStartTab("application");
+          setTab("Settings");
+        }}
         notice={localizeMessage(notice)}
         onDismissNotice={() => setNotice("")}
       />

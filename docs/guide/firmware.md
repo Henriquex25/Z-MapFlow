@@ -4,9 +4,13 @@ The device-selection step also offers [update advice](./diagnostics#which-device
 
 ## Build
 
-Start Docker and save your project. **Save and build** runs the complete flow; **Build** uses the last saved revision. Builds use temporary containers and persistent caches to reduce repeat downloads.
+Save your project and choose a build method in **Settings → Application → Firmware compiler**. **Save and build** runs the complete flow; **Build** uses the last saved revision. Docker is the default and recommended method for broader compatibility; its builds use temporary containers and persistent caches.
 
 Follow the current stage and logs in the bottom panel. You may keep editing during a build: its snapshot remains tied to the saved revision that started it.
+
+For supported current-ZMK nRF52840 profiles on Linux x86_64 and Windows x64, select **Integrated (experimental)** to compile without Docker. On first use, the app asks before downloading its pinned tools and shows the download and disk sizes. It prepares them in its own data directory and reuses them offline. No prepared package folder is needed. This method does not yet cover ZMK Studio/nanopb, external firmware modules, legacy Sofle ZMK 0.3, the wired Silakka54 RP2040 ZMK profile or macOS. See [managed native environments](../native-environments). Build history and the flash guide identify the selected compiler; changing compiler environments can recommend updating all devices, but does not itself require a pairing reset.
+
+If Docker is not installed or its daemon cannot be reached, the build panel shows a short recovery message. For a compatible project, **Compiler settings** opens **Settings → Application** so you can choose **Integrated (experimental)**. The app never switches methods or downloads tools from this hint automatically; diagnostics remain under **Technical details**.
 
 ## Export
 

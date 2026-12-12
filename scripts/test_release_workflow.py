@@ -21,6 +21,9 @@ class VersionSourceTest(unittest.TestCase):
             with patch.object(project_version, "VERSION_FILE", path):
                 path.write_text(" 1.2.3\n")
                 self.assertEqual(project_version.current_version(), "1.2.3")
+                path.write_text("0.5.0-beta.1")
+                self.assertEqual(project_version.current_version(), "0.5.0-beta.1")
+                self.assertEqual(project_version.numeric_version(project_version.current_version()), "0.5.0")
                 for value in ["", "v1.2.3", "01.2.3", "1.2", "1.2.3-beta", "1.2١.3", "1" * 65]:
                     path.write_text(value)
                     with self.subTest(value=value), self.assertRaises(ValueError):
@@ -65,14 +68,36 @@ class PreflightTest(unittest.TestCase):
             output = Path(tmp) / "output"
             env = {"GITHUB_REF": "refs/heads/main", "GITHUB_SHA": self.sha,
                    "GITHUB_REPOSITORY": self.repository, "GITHUB_OUTPUT": str(output)}
-            with patch.dict(os.environ, env, clear=True), patch.object(preflight, "require_ci") as gate:
+            with patch.dict(os.environ, env, clear=True), patch.object(preflight, "current_version", return_value="1.2.3"), patch.object(preflight, "require_ci") as gate:
                 preflight.main()
                 gate.assert_called_once_with(self.repository, self.sha)
-                self.assertEqual(output.read_text(), f"version={project_version.current_version()}\n")
+                self.assertEqual(output.read_text(), "version=1.2.3\n")
             output.unlink()
-            with patch.dict(os.environ, env, clear=True), patch.object(preflight, "require_ci", side_effect=ValueError("CI failed")):
-                with self.assertRaises(ValueError): preflight.main()
+            with patch.dict(os.environ, env, clear=True), patch.object(preflight, "current_version", return_value="1.2.3"), patch.object(preflight, "require_ci", side_effect=ValueError("CI failed")):
+                with self.assertRaisesRegex(ValueError, "CI failed"): preflight.main()
                 self.assertFalse(output.exists())
+
+    def test_beta_requires_successful_own_branch_ci_and_explicit_channel(self):
+        env = {"GITHUB_REF": "refs/heads/feature/native", "GITHUB_SHA": self.sha,
+               "GITHUB_REPOSITORY": self.repository, "RELEASE_PRERELEASE": "true"}
+        valid = dict(self.successful_run(), head_branch="feature/native", event="pull_request")
+        with patch.dict(os.environ, env, clear=True):
+            self.assertEqual(preflight.release_context(), (self.repository, self.sha))
+            for change in [{}, {"head_sha": "b" * 40}, {"head_branch": "main"}, {"conclusion": "failure"},
+                           {"head_repository": {"full_name": "someone/fork"}}]:
+                with patch.object(preflight.subprocess, "check_output", return_value=json.dumps({"workflow_runs": [dict(valid, **change)]})):
+                    if change:
+                        with self.assertRaises(ValueError): preflight.require_ci(self.repository, self.sha)
+                    else:
+                        preflight.require_ci(self.repository, self.sha)
+            with patch.object(preflight, "current_version", return_value="1.2.3"), patch.object(preflight, "require_ci") as gate:
+                with self.assertRaisesRegex(ValueError, "experimental builds require"):
+                    preflight.main()
+                gate.assert_not_called()
+        with patch.dict(os.environ, {**env, "GITHUB_REF": "refs/heads/main"}, clear=True):
+            with self.assertRaises(ValueError): preflight.release_context()
+        with patch.dict(os.environ, {**env, "RELEASE_PRERELEASE": "maybe"}, clear=True):
+            with self.assertRaises(ValueError): preflight.release_context()
 
 
 class DraftTest(unittest.TestCase):
@@ -80,7 +105,10 @@ class DraftTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
-        self.version = project_version.current_version()
+        self.version = "1.2.3"
+        version_patch = patch.object(draft, "current_version", return_value=self.version)
+        version_patch.start()
+        self.addCleanup(version_patch.stop)
         self.sha = "a" * 40
         env = {"GITHUB_REF": "refs/heads/main", "GITHUB_SHA": self.sha,
                "GITHUB_REPOSITORY": "Henriquex25/Z-MapFlow", "RELEASE_COMMIT": self.sha,
@@ -127,6 +155,31 @@ class DraftTest(unittest.TestCase):
             (self.directory / "z-mapflow_linux_amd64").write_bytes(b"corrupt")
             with self.assertRaises(ValueError): draft.main(self.directory)
             commands.assert_not_called()
+
+    def test_beta_draft_contains_both_installers_notes_and_never_becomes_latest(self):
+        version = "0.5.0-beta.1"
+        names = draft.asset_names(version)
+        for name in names: (self.directory / name).write_bytes(b"experimental application")
+        (self.directory / "checksums.txt").write_text("".join(
+            f"{hashlib.sha256((self.directory / name).read_bytes()).hexdigest()}  {name}\n" for name in names))
+        notes = self.directory / 'notes.md'
+        notes.write_text('# Experimental Z-MapFlow\n')
+        env = {"RELEASE_PRERELEASE": "true", "RELEASE_VERSION": version, "GITHUB_REF": "refs/heads/feature/native"}
+        with patch.dict(os.environ, env), patch.object(draft, "current_version", return_value=version), patch.object(draft.subprocess, "run", side_effect=[subprocess.CompletedProcess([],1,'','not found'),subprocess.CompletedProcess([],0)]) as commands:
+            draft.main(self.directory, notes)
+            create = commands.call_args_list[-1].args[0]
+            for flag in ['--draft', '--prerelease', '--latest=false', '--notes-file']:
+                self.assertIn(flag, create)
+            self.assertNotIn('--generate-notes', create)
+            self.assertIn(str(notes), create)
+            self.assertIn(str(self.directory / f'z-mapflow_{version}_windows_amd64_setup.exe'), create)
+            self.assertIn(str(self.directory / f'z-mapflow_{version}_linux_amd64.tar.gz'), create)
+
+    def test_release_lookup_error_never_attempts_creation(self):
+        with patch.object(draft.subprocess, 'run', return_value=subprocess.CompletedProcess([],1,'','HTTP 403')) as commands:
+            with self.assertRaisesRegex(ValueError, 'no draft was created'):
+                draft.main(self.directory)
+            self.assertEqual(commands.call_count, 1)
 
 
 if __name__ == "__main__":

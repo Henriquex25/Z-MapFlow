@@ -4,6 +4,10 @@
 
 Z-MapFlow supports **Linux x86_64**, with **Windows x64 builds in initial testing**. The updated manual release workflow produces packages for both platforms; older published releases may contain Linux only. Native Windows CI covers builds and installer checks; physical keyboard validation on Windows remains pending. macOS and Windows ARM64 are not packaged yet.
 
+## Testing application betas
+
+Application betas are optional manual downloads from the [full releases list](https://github.com/Henriquex25/Z-MapFlow/releases). Choose a `v…-beta.N` release containing the Linux/Windows **application** packages and follow its test instructions. `native-env-*` releases contain compiler tools only. Stable installations do not offer beta update prompts; beta installations can update to a later stable release.
+
 ## Linux x86_64
 
 On Ubuntu, Pop!_OS or a compatible Debian system, install the desktop runtime once before running the downloaded package:
@@ -40,15 +44,15 @@ Get-FileHash .\z-mapflow_VERSION_windows_amd64_setup.exe -Algorithm SHA256
 
 Compare the hash with the matching line in `checksums.txt` from the same release. The raw `z-mapflow_windows_amd64.exe` asset is intended for auto-update; prefer the setup asset for installation.
 
-For firmware builds, install [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/), enable its Linux-container backend (normally WSL 2) and start it. Docker is not needed just to edit/export keymaps. Connect the keyboard to Windows directly in bootloader mode for flashing; no USB passthrough into Docker is needed. The app uses native Windows drive discovery, with manual drive selection as a fallback.
+For compatible firmware builds, the experimental integrated compiler works without Docker. Docker Desktop remains the recommended default for broader compatibility; if you choose it, enable its Linux-container backend (normally WSL 2) and start it. Connect the keyboard to Windows directly in bootloader mode for flashing; no USB passthrough into Docker is needed. The app uses native Windows drive discovery, with manual drive selection as a fallback.
 
-## Docker for firmware builds
+## Choose a firmware build method
 
-**Docker must be installed and running to compile keyboard firmware.** Install [Docker Engine or Docker Desktop](https://docs.docker.com/get-started/get-docker/) and start the Docker service or Desktop app before choosing **Build** or **Save and build**.
+**Docker is the default and recommended method** for broader build compatibility. To use it, install [Docker Engine or Docker Desktop](https://docs.docker.com/get-started/get-docker/) and start the service or Desktop app. Z-MapFlow needs access to its daemon and active CLI context; see [Docker troubleshooting](./troubleshooting#docker-is-not-available).
 
-Z-MapFlow needs access to the Docker daemon. Docker Desktop works when its active context is available through the CLI. If the app cannot access Docker, follow [Docker troubleshooting](./troubleshooting#docker-is-not-available).
+**Integrated (experimental)** needs no Docker installation. For a compatible current-ZMK nRF52840 project on Linux x86_64 or Windows x64, open **Settings → Application → Firmware compiler**, select **Integrated (experimental)**, then build. The app asks before its first large tool download, installs the tools in its own data directory and reuses them offline. You do not need a prepared folder or separate developer tools. Check [supported profiles and storage limits](../native-environments) before selecting it. Docker remains necessary for projects outside those integrated profiles.
 
-Editing and saving layouts, and importing/exporting keymaps, work without Docker. See [build and flash firmware](./firmware) when you are ready to compile.
+Editing and saving layouts, and importing/exporting keymaps, work with either choice. See [build and flash firmware](./firmware) for the full flow.
 
 ## Installation problems
 

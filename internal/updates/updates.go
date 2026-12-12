@@ -31,6 +31,7 @@ const ReleasesURL = "https://github.com/" + Repository + "/releases"
 const maxBinary = 256 << 20
 
 var stableVersion = regexp.MustCompile(`^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+var installedVersion = regexp.MustCompile(`^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-((?:beta|rc)\.[1-9][0-9]*))?$`)
 
 type Info struct {
 	CurrentVersion string `json:"currentVersion"`
@@ -127,7 +128,7 @@ func (m *Manager) latest(ctx context.Context) (release, error) {
 	return r, nil
 }
 func newer(candidate, current string) bool {
-	a, b := stableVersion.FindStringSubmatch(candidate), stableVersion.FindStringSubmatch(current)
+	a, b := stableVersion.FindStringSubmatch(candidate), installedVersion.FindStringSubmatch(current)
 	if a == nil {
 		return false
 	}
@@ -147,7 +148,7 @@ func newer(candidate, current string) bool {
 			return av > bv
 		}
 	}
-	return false
+	return b[4] != ""
 }
 func (m *Manager) assets(r release) (asset, asset) {
 	name := "z-mapflow_" + m.goos + "_" + m.arch

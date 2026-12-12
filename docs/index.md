@@ -18,7 +18,7 @@ features:
   - title: Drag and drop your keys
     details: Drag actions onto keys or encoders, swap assignments and organize layers, macros and behaviors while seeing your physical layout.
   - title: Build from the editor
-    details: Save and compile locally with Docker. Follow progress and logs, and keep editing while your saved revision builds.
+    details: Save and compile with Docker or the experimental integrated compiler. Follow progress and logs while your saved revision builds.
   - title: Flash from the same app
     details: Follow the guided UF2 flow for each half. Connect it in bootloader mode and let the app send the matching firmware, or export it for later.
 ---

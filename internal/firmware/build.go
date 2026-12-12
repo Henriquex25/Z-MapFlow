@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"z-mapflow/internal/devices"
 	"z-mapflow/internal/hostcmd"
 	"z-mapflow/internal/models"
+	"z-mapflow/internal/nativeenv"
 	"z-mapflow/internal/project"
 	"z-mapflow/internal/storage"
 )
@@ -28,18 +30,21 @@ type Artifact struct {
 	SHA256   string `json:"sha256"`
 }
 type Build struct {
-	Fingerprints map[string]string `json:"fingerprints,omitempty"`
-	ID           string            `json:"id"`
-	Revision     string            `json:"revision"`
-	PluginID     string            `json:"pluginId"`
-	VariantID    string            `json:"variantId"`
-	Status       string            `json:"status"`
-	Stage        string            `json:"stage"`
-	StartedAt    string            `json:"startedAt"`
-	FinishedAt   string            `json:"finishedAt"`
-	Error        string            `json:"error"`
-	Logs         []string          `json:"logs"`
-	Artifacts    []Artifact        `json:"artifacts"`
+	FailureCode  string              `json:"failureCode,omitempty"`
+	Environment  *Environment        `json:"environment,omitempty"`
+	Preparation  *nativeenv.Progress `json:"preparation,omitempty"`
+	Fingerprints map[string]string   `json:"fingerprints,omitempty"`
+	ID           string              `json:"id"`
+	Revision     string              `json:"revision"`
+	PluginID     string              `json:"pluginId"`
+	VariantID    string              `json:"variantId"`
+	Status       string              `json:"status"`
+	Stage        string              `json:"stage"`
+	StartedAt    string              `json:"startedAt"`
+	FinishedAt   string              `json:"finishedAt"`
+	Error        string              `json:"error"`
+	Logs         []string            `json:"logs"`
+	Artifacts    []Artifact          `json:"artifacts"`
 }
 
 // Provider allows a future GitHub Actions implementation without changing the editor.
@@ -48,11 +53,15 @@ type Provider interface {
 }
 type DockerProvider struct{}
 
+type dockerUnavailableError struct{ error }
+
+func (e *dockerUnavailableError) Unwrap() error { return e.error }
+
 func (DockerProvider) Run(ctx context.Context, dir string, p models.Project, plugin models.Plugin, log func(string)) error {
 	preflight, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	if out, err := hostcmd.CommandContext(preflight, "docker", "info", "--format", "{{.OSType}}").CombinedOutput(); err != nil {
-		return fmt.Errorf("Docker indisponível. Inicie o Docker e confira o acesso do seu usuário: %s (%w)", strings.TrimSpace(string(out)), err)
+		return &dockerUnavailableError{fmt.Errorf("Docker indisponível. Inicie o Docker e confira o acesso do seu usuário: %s (%w)", strings.TrimSpace(string(out)), err)}
 	} else if strings.TrimSpace(string(out)) != "linux" {
 		return fmt.Errorf("Docker must use Linux containers. In Docker Desktop, switch to Linux containers and try again.")
 	}
@@ -117,6 +126,11 @@ func (DockerProvider) Run(ctx context.Context, dir string, p models.Project, plu
 	return nil
 }
 func stream(cmd *exec.Cmd, log func(string)) error {
+	return streamStarted(cmd, log, nil)
+}
+
+// afterStart attaches a suspended Windows process before it can spawn children.
+func streamStarted(cmd *exec.Cmd, log func(string), afterStart func() error) error {
 	reader, writer := io.Pipe()
 	cmd.Stdout = writer
 	cmd.Stderr = writer
@@ -124,6 +138,15 @@ func stream(cmd *exec.Cmd, log func(string)) error {
 		reader.Close()
 		writer.Close()
 		return err
+	}
+	if afterStart != nil {
+		if err := afterStart(); err != nil {
+			_ = cmd.Process.Kill()
+			reader.Close()
+			writer.Close()
+			_ = cmd.Wait()
+			return err
+		}
 	}
 	done := make(chan struct{})
 	go func() {
@@ -161,6 +184,18 @@ func clone(b *Build) *Build {
 		return nil
 	}
 	c := *b
+	if b.Environment != nil {
+		env := *b.Environment
+		env.Components = map[string]string{}
+		for k, v := range b.Environment.Components {
+			env.Components[k] = v
+		}
+		c.Environment = &env
+	}
+	if b.Preparation != nil {
+		progress := *b.Preparation
+		c.Preparation = &progress
+	}
 	if b.Fingerprints != nil {
 		c.Fingerprints = map[string]string{}
 		for k, v := range b.Fingerprints {
@@ -198,6 +233,10 @@ func (m *Manager) Restore() error {
 	return nil
 }
 func (m *Manager) Start(parent context.Context, p models.Project) (*Build, error) {
+	return m.StartWithProvider(parent, p, m.Provider)
+}
+
+func (m *Manager) StartWithProvider(parent context.Context, p models.Project, provider Provider) (*Build, error) {
 	if p.Revision == "" {
 		return nil, fmt.Errorf("salve a configuração antes de compilar")
 	}
@@ -243,17 +282,17 @@ func (m *Manager) Start(parent context.Context, p models.Project) (*Build, error
 	}
 	d, _ := m.Registry.Get(p.PluginID)
 	profile := BuildProfile(p, d.Descriptor())
-	b := &Build{Fingerprints: Fingerprints(p, profile, files), ID: id, Revision: p.Revision, PluginID: p.PluginID, VariantID: p.VariantID, Status: "running", Stage: "preparing", StartedAt: time.Now().UTC().Format(time.RFC3339), Logs: []string{}, Artifacts: []Artifact{}}
+	if provider == nil {
+		provider = DockerProvider{}
+	}
+	environment := environmentFor(provider, profile)
+	b := &Build{Environment: &environment, Fingerprints: environmentFingerprints(Fingerprints(p, profile, files), environment), ID: id, Revision: p.Revision, PluginID: p.PluginID, VariantID: p.VariantID, Status: "running", Stage: "preparing", StartedAt: time.Now().UTC().Format(time.RFC3339), Logs: []string{}, Artifacts: []Artifact{}}
 	if err = storage.AtomicJSON(filepath.Join(m.Root, "last-build.json"), b); err != nil {
 		return nil, err
 	}
 	m.build = b
 	ctx, cancel := context.WithTimeout(parent, 45*time.Minute)
 	m.cancel = cancel
-	provider := m.Provider
-	if provider == nil {
-		provider = DockerProvider{}
-	}
 	done := make(chan struct{})
 	m.done = done
 	go func() { defer close(done); m.run(ctx, cancel, provider, p, profile, id, dir) }()
@@ -282,7 +321,18 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, provider P
 			m.build.Stage = strings.TrimPrefix(line, "ZMAPFLOW_STAGE:")
 		}
 	}
-	err := provider.Run(ctx, dir, p, plugin, log)
+	var err error
+	if reporter, ok := provider.(interface {
+		RunProgress(context.Context, string, models.Project, models.Plugin, func(string), func(nativeenv.Progress)) error
+	}); ok {
+		err = reporter.RunProgress(ctx, dir, p, plugin, log, func(progress nativeenv.Progress) { m.mu.Lock(); m.build.Preparation = &progress; m.mu.Unlock() })
+	} else {
+		err = provider.Run(ctx, dir, p, plugin, log)
+	}
+	environment, provenanceErr := readBuildEnvironment(dir, environmentFor(provider, plugin))
+	if err == nil {
+		err = provenanceErr
+	}
 	var artifacts []Artifact
 	if err == nil {
 		variant, _ := project.Variant(p, plugin)
@@ -308,6 +358,8 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, provider P
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	b := m.build
+	b.Environment = &environment
+	b.Preparation = nil
 	b.FinishedAt = time.Now().UTC().Format(time.RFC3339)
 	b.Stage = "finished"
 	b.Status = "success"
@@ -319,6 +371,11 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, provider P
 		if ctx.Err() != nil {
 			b.Status = "cancelled"
 			b.Error = "Compilação cancelada ou tempo limite excedido."
+		} else {
+			var unavailable *dockerUnavailableError
+			if errors.As(err, &unavailable) {
+				b.FailureCode = "docker-unavailable"
+			}
 		}
 	}
 	if e := storage.AtomicJSON(filepath.Join(dir, "result.json"), b); e != nil {

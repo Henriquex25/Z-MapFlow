@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 	"z-mapflow/internal/community"
+	"z-mapflow/internal/compilation"
 	"z-mapflow/internal/devices"
 	"z-mapflow/internal/devices/lily58"
 	"z-mapflow/internal/devices/silakka54"
@@ -32,21 +33,26 @@ import (
 )
 
 type App struct {
-	firmwareHistory *flash.FirmwareHistory
-	diagnostics     diagnostics.Manager
-	ctx             context.Context
-	projects        *project.Service
-	builds          *firmware.Manager
-	registry        *devices.Registry
-	initErr         error
-	mu              sync.Mutex
-	operation       sync.Mutex
-	updater         *updates.Manager
-	updating        atomic.Bool
-	restartReady    atomic.Bool
-	uiLocale        atomic.Value
-	community       *community.Service
-	topologies      *flash.TopologyStore
+	firmwareHistory      *flash.FirmwareHistory
+	diagnostics          diagnostics.Manager
+	ctx                  context.Context
+	projects             *project.Service
+	builds               *firmware.Manager
+	registry             *devices.Registry
+	initErr              error
+	mu                   sync.Mutex
+	operation            sync.Mutex
+	updater              *updates.Manager
+	updating             atomic.Bool
+	restartReady         atomic.Bool
+	uiLocale             atomic.Value
+	community            *community.Service
+	topologies           *flash.TopologyStore
+	compiler             *compilation.Service
+	environmentCancel    context.CancelFunc
+	environmentDone      chan struct{}
+	compilerInspection   string
+	downloadConfirmation func(runtime.MessageDialogOptions) (string, error)
 }
 
 func NewApp() *App { return &App{} }
@@ -71,6 +77,14 @@ func (a *App) startup(ctx context.Context) {
 		runtime.LogWarning(ctx, "Community invitations unavailable: "+err.Error())
 	}
 	a.builds = &firmware.Manager{Root: root, Registry: a.registry}
+	a.compiler, err = compilation.New(root)
+	if err != nil {
+		a.initErr = err
+		return
+	}
+	if err = a.compiler.Refresh(); err != nil {
+		runtime.LogWarning(ctx, "Native environment inspection: "+err.Error())
+	}
 	if err := a.builds.Restore(); err != nil {
 		runtime.LogWarning(ctx, "Histórico de compilação indisponível: "+err.Error())
 	}
@@ -97,6 +111,15 @@ func (a *App) DismissCommunityPrompt(kind string) error {
 	return a.community.Dismiss(kind)
 }
 func (a *App) shutdown(context.Context) {
+	a.mu.Lock()
+	if a.environmentCancel != nil {
+		a.environmentCancel()
+	}
+	done := a.environmentDone
+	a.mu.Unlock()
+	if done != nil {
+		<-done
+	}
 	a.diagnostics.Stop()
 	if a.builds != nil {
 		a.builds.Close()
@@ -153,11 +176,22 @@ func (a *App) StartBuild() (*firmware.Build, error) {
 	if err := a.ready(); err != nil {
 		return nil, err
 	}
+	if b := a.builds.Current(); b != nil && b.Status == "running" {
+		return nil, fmt.Errorf("Wait for or cancel the current build.")
+	}
+	if !a.operation.TryLock() {
+		return nil, fmt.Errorf("Wait for the active firmware or environment operation.")
+	}
+	defer a.operation.Unlock()
 	session, err := a.projects.Load()
 	if err != nil {
 		return nil, err
 	}
-	return a.builds.Start(a.ctx, session.Project)
+	provider, err := a.buildProvider(session.Project)
+	if err != nil {
+		return nil, err
+	}
+	return a.builds.StartWithProvider(a.ctx, session.Project, provider)
 }
 
 // SaveAndBuild holds the project lock so a different save cannot race the snapshot.
@@ -170,11 +204,19 @@ func (a *App) SaveAndBuild(p models.Project) (models.Project, error) {
 	if b := a.builds.Current(); b != nil && b.Status == "running" {
 		return p, fmt.Errorf("aguarde ou cancele a compilação atual")
 	}
+	if !a.operation.TryLock() {
+		return p, fmt.Errorf("Wait for the active firmware or environment operation.")
+	}
+	defer a.operation.Unlock()
+	provider, err := a.buildProvider(p)
+	if err != nil {
+		return p, err
+	}
 	saved, err := a.projects.Save(p)
 	if err != nil {
 		return p, err
 	}
-	_, err = a.builds.Start(a.ctx, saved)
+	_, err = a.builds.StartWithProvider(a.ctx, saved, provider)
 	return saved, err
 }
 func (a *App) GetBuildStatus() *firmware.Build {
@@ -686,9 +728,13 @@ func (a *App) SetAppLanguage(locale string) error {
 	a.uiLocale.Store(locale)
 	return nil
 }
-func (a *App) tr(message string) string {
+func (a *App) tr(message string, values ...string) string {
 	locale, _ := a.uiLocale.Load().(string)
-	return i18n.Message(locale, message)
+	text := i18n.Message(locale, message)
+	for i, value := range values {
+		text = strings.ReplaceAll(text, fmt.Sprintf("{%d}", i), value)
+	}
+	return text
 }
 
 func (a *App) GetFlashGuidance(buildID string) ([]flash.Recommendation, error) {

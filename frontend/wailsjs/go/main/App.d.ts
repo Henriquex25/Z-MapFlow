@@ -6,11 +6,14 @@ import {models} from '../models';
 import {version} from '../models';
 import {firmware} from '../models';
 import {community} from '../models';
+import {compilation} from '../models';
 import {diagnostics} from '../models';
 
 export function AcknowledgeFlash(arg1:string,arg2:string):Promise<flash.FlashPlan>;
 
 export function CancelBuild():Promise<void>;
+
+export function CancelEnvironmentAction():Promise<void>;
 
 export function CheckForUpdates():Promise<updates.Info>;
 
@@ -41,6 +44,8 @@ export function GetBuild(arg1:string):Promise<firmware.Build>;
 export function GetBuildStatus():Promise<firmware.Build>;
 
 export function GetCommunityStatus():Promise<community.Status>;
+
+export function GetCompilationStatus(arg1:models.Project):Promise<compilation.State>;
 
 export function GetDiagnostics():Promise<diagnostics.Snapshot>;
 
@@ -80,6 +85,8 @@ export function SelectBootloader(arg1:string):Promise<flash.Volume>;
 
 export function SetAppLanguage(arg1:string):Promise<void>;
 
+export function SetCompilationProvider(arg1:string,arg2:models.Project):Promise<void>;
+
 export function SetInstalledTopology(arg1:string,arg2:string):Promise<flash.FlashPlan>;
 
 export function SetResetController(arg1:string,arg2:string,arg3:string):Promise<flash.FlashPlan>;
@@ -91,6 +98,8 @@ export function SleepTimeoutMilliseconds(arg1:number):Promise<number>;
 export function StartBuild():Promise<firmware.Build>;
 
 export function StartDiagnostics(arg1:string):Promise<void>;
+
+export function StartEnvironmentAction(arg1:string,arg2:models.Project,arg3:boolean):Promise<void>;
 
 export function StopDiagnostics():Promise<void>;
 

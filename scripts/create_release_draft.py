@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 
 from project_version import current_version
-from release_preflight import release_context
+from release_preflight import release_context, experimental_release
 
 
 def asset_names(version, platforms=("linux", "windows")):
@@ -38,15 +38,21 @@ def release_assets(directory, version, platforms=("linux", "windows")):
     return [str(directory / name) for name in [*names, "checksums.txt"]]
 
 
-def main(directory=Path("dist")):
+def main(directory=Path("dist"), notes=None):
     repository, sha = release_context()
     version = current_version()
+    prerelease = experimental_release()
+    if ("-" in version) != prerelease:
+        raise ValueError("Draft channel must match VERSION")
     if os.environ.get("RELEASE_VERSION") != version or os.environ.get("RELEASE_COMMIT") != sha:
         raise ValueError("Draft version and commit must match the verified build")
     assets = release_assets(directory, version)
+    notes = notes or Path("docs/releases") / f"{version}.md"
+    if prerelease and (notes.is_symlink() or not notes.is_file()):
+        raise ValueError("Experimental application releases require complete versioned notes")
     tag = f"v{version}"
     existing = subprocess.run([
-        "gh", "release", "view", tag, "--repo", repository, "--json", "isDraft,targetCommitish",
+        "gh", "release", "view", tag, "--repo", repository, "--json", "isDraft,isPrerelease,targetCommitish",
     ], capture_output=True, text=True)
     if existing.returncode == 0:
         release = json.loads(existing.stdout)
@@ -54,13 +60,22 @@ def main(directory=Path("dist")):
             raise ValueError("This version is already published; increase VERSION")
         if release.get("targetCommitish") != sha:
             raise ValueError("An existing draft targets a different commit; increase VERSION or remove that draft")
+        if bool(release.get("isPrerelease")) != prerelease:
+            raise ValueError("An existing draft uses a different release channel")
         subprocess.run(["gh", "release", "upload", tag, *assets, "--repo", repository, "--clobber"], check=True)
-    else:
-        subprocess.run([
+    elif "404" in existing.stderr or "not found" in existing.stderr.lower():
+        command = [
             "gh", "release", "create", tag, *assets, "--repo", repository,
-            "--draft", "--target", sha, "--generate-notes", "--title", tag,
-        ], check=True)
-    print(f"Draft {tag} is ready. Review its assets and notes, then publish it manually as Latest.")
+            "--draft", "--target", sha, "--title", tag,
+        ]
+        if prerelease:
+            command.extend(["--prerelease", "--latest=false", "--notes-file", str(notes)])
+        else:
+            command.append("--generate-notes")
+        subprocess.run(command, check=True)
+    else:
+        raise ValueError("Unable to inspect the existing application release; no draft was created")
+    print(f"Draft {tag} is ready. Review its assets and notes before publication ({'experimental prerelease; never Latest' if prerelease else 'stable release'}).")
 
 
 if __name__ == "__main__":

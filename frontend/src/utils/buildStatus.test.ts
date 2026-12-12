@@ -16,6 +16,12 @@ it("ignores identical polled snapshots without hiding changes to logs, stages or
     (b: typeof build) => {
       b.artifacts[0].sha256 = "changed";
     },
+    (b: typeof build) => {
+      b.preparation = { stage: "download", component: "runtime", bytes: 50, total: 100 };
+    },
+    (b: typeof build) => {
+      b.environment = { provider: "native", zmkRevision: "revision", catalogId: "new-catalog" };
+    },
   ]) {
     const next = structuredClone(build);
     modify(next);

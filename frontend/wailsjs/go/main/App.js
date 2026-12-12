@@ -10,6 +10,10 @@ export function CancelBuild() {
   return window['go']['main']['App']['CancelBuild']();
 }
 
+export function CancelEnvironmentAction() {
+  return window['go']['main']['App']['CancelEnvironmentAction']();
+}
+
 export function CheckForUpdates() {
   return window['go']['main']['App']['CheckForUpdates']();
 }
@@ -68,6 +72,10 @@ export function GetBuildStatus() {
 
 export function GetCommunityStatus() {
   return window['go']['main']['App']['GetCommunityStatus']();
+}
+
+export function GetCompilationStatus(arg1) {
+  return window['go']['main']['App']['GetCompilationStatus'](arg1);
 }
 
 export function GetDiagnostics() {
@@ -146,6 +154,10 @@ export function SetAppLanguage(arg1) {
   return window['go']['main']['App']['SetAppLanguage'](arg1);
 }
 
+export function SetCompilationProvider(arg1, arg2) {
+  return window['go']['main']['App']['SetCompilationProvider'](arg1, arg2);
+}
+
 export function SetInstalledTopology(arg1, arg2) {
   return window['go']['main']['App']['SetInstalledTopology'](arg1, arg2);
 }
@@ -168,6 +180,10 @@ export function StartBuild() {
 
 export function StartDiagnostics(arg1) {
   return window['go']['main']['App']['StartDiagnostics'](arg1);
+}
+
+export function StartEnvironmentAction(arg1, arg2, arg3) {
+  return window['go']['main']['App']['StartEnvironmentAction'](arg1, arg2, arg3);
 }
 
 export function StopDiagnostics() {

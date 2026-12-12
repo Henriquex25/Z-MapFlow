@@ -1,6 +1,11 @@
 name: Build release draft
 on:
   workflow_dispatch:
+    inputs:
+      prerelease:
+        description: Build an experimental beta/rc draft from this feature branch
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -20,10 +25,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Validate VERSION and require successful CI for this exact main commit
+      - name: Validate release channel and require successful CI for this exact commit
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_PRERELEASE: ${{ inputs.prerelease && 'true' || 'false' }}
         run: python3 scripts/release_preflight.py
   linux:
     needs: verify
@@ -93,6 +99,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/package_windows.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/windows_install_smoke.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: package-windows
@@ -119,6 +127,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ needs.verify.outputs.version }}
           RELEASE_COMMIT: ${{ github.sha }}
+          RELEASE_PRERELEASE: ${{ inputs.prerelease && 'true' || 'false' }}
         run: |
           python3 scripts/merge_release_assets.py
           python3 scripts/create_release_draft.py

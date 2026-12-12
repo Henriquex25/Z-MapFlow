@@ -8,7 +8,7 @@ Consider requiring CI on the main branch and enable GitHub’s private vulnerabi
 
 ## One version source
 
-Change **only `VERSION` at the repository root** to bump the app version. It contains stable `MAJOR.MINOR.PATCH`, without a `v` prefix.
+Change **only `VERSION` at the repository root** to bump the app version. It contains `MAJOR.MINOR.PATCH`, optionally followed by `-beta.N` or `-rc.N` for experimental releases, without a `v` prefix.
 
 The entry point embeds this root file and initializes the shared version before the app starts. The CLI, header badge, updater, native Wails package metadata and release scripts all read it. The frontend has no independent app version. The Wails wrapper supplies derived native metadata only during a build.
 
@@ -34,7 +34,19 @@ If CI is still running or failed for that commit, draft generation stops before 
 
 Drafts and prereleases stay outside the updater. After publication as **Latest**, installed apps check it at startup and offer to update when its version is newer than their embedded version. An app already running `0.1.0` will not offer an update to `0.1.0`; use a higher version for subsequent changes.
 
-Never reuse a published version or move a published tag. Publish a new version to correct an artifact. Only stable `MAJOR.MINOR.PATCH` releases are supported by this flow.
+Never reuse a published version or move a published tag. Publish a new version to correct an artifact. Stable releases use `MAJOR.MINOR.PATCH`; experimental releases use the separate flow below.
+
+## Complete application prereleases
+
+For community testing from a feature branch, set `VERSION` to a beta/rc version (for example `0.5.0-beta.1`) and add `docs/releases/0.5.0-beta.1.md`. After CI passes for that exact branch commit, dispatch **Build release draft** on that branch with **prerelease** checked. The workflow builds both application packages and creates an unpublished prerelease draft with those notes. Review the installers and publish with **Pre-release** selected, leaving **Latest** unchanged. Stable releases still require successful push CI on `main`.
+
+Compiler-only `native-env-*` prereleases supply tools to the application; they do not contain the desktop app. A community beta must include the application installers and reference publicly available, verified compiler packages. Testers download the application beta manually from the [full releases list](https://github.com/Henriquex25/Z-MapFlow/releases); stable apps do not offer beta updates. Once the corresponding stable version is published as Latest, a beta installation can update to it, including `0.5.0-beta.1` → `0.5.0`.
+
+## Promote the integrated compiler to an application release
+
+For `0.5.0`, keep **Integrated (experimental)** labelled as such in the app and documentation. Merge its tested feature PR with root `VERSION` set to `0.5.0`, wait for successful push CI on the resulting `main` commit, then run **Build release draft** on `main` without the prerelease option. The workflow produces a draft with Linux/Windows application assets. Review their checksums and installation, replace the generated summary with the reviewed [0.5.0 release notes](../releases/0.5.0), then publish the draft as **Latest**, with **Pre-release** off. Do not republish beta assets under the stable tag: the version and release binaries must match.
+
+Keep the pinned public `native-env-*` compiler dependency release separate. It contains tools, not an extra app installer; users install only Z-MapFlow. The app downloads and verifies the platform's pinned packages on first use, then reuses them offline. This keeps the app download smaller and does not require Docker for supported integrated profiles. A later ZMK/toolchain change needs new reviewed packages and an app catalog update; the stable app does not follow new tool releases automatically.
 
 ## Assets and update contract
 

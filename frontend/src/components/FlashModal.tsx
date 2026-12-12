@@ -22,6 +22,7 @@ import { SkipCleanupDialog } from "./SkipCleanupDialog";
 import { FlashGuidance } from "./FlashGuidance";
 import { FlashTopology } from "./FlashTopology";
 import { api, type FlashProgress } from "../services/api";
+import { BuildEnvironment } from "./BuildEnvironment";
 
 type Step = 0 | 1 | 2 | 3;
 const untrackedPlan: FlashPlan = {
@@ -1008,6 +1009,8 @@ export function FlashModal({
             </div>
             <p className="flash-revision hint">
               {tr("Revision")} {build.revision.slice(0, 8)}
+              {" · "}
+              <BuildEnvironment build={build} />
             </p>
           </>
         )}

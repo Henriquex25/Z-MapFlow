@@ -47,6 +47,8 @@ install -m 755 z-mapflow "$staged_binary"
 mv -f "$staged_binary" "$install_dir/z-mapflow"
 install -m 644 appicon.png "$install_dir/appicon.png"
 install -m 644 LICENSE "$install_dir/LICENSE"
+mkdir -p "$install_dir/licenses"
+install -m 644 licenses/* "$install_dir/licenses/"
 ln -sfn "$install_dir/z-mapflow" "$HOME/.local/bin/z-mapflow"
 cat > "$user_data_dir/applications/z-mapflow.desktop" <<DESKTOP
 [Desktop Entry]

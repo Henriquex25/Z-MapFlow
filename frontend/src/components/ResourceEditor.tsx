@@ -11,7 +11,7 @@ import { KeyboardLanguageSelect } from "./KeyboardLanguageSelect";
 import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import { AppSettings } from "./AppSettings";
 import { tr, useLocale } from "../i18n";
-import { memo, useState } from "react";
+import { memo, useState, useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useKeyboardStore } from "../store/useKeyboardStore";
 import { action, uid, type IKeyAction } from "../types/keyboard";
@@ -899,9 +899,17 @@ export const ComboEditor = memo(function ComboEditor() {
     </div>
   );
 });
-export function SettingsEditor() {
+export function SettingsEditor({
+  initialTab = "keyboard",
+}: { initialTab?: "keyboard" | "application" | "diagnostics" } = {}) {
   useLocale();
-  const [tab, setTab] = useState("keyboard");
+  const [tab, setTab] = useState<string>(initialTab);
+  useEffect(() => {
+    if (initialTab !== "application") return;
+    const heading = document.getElementById("compiler-title");
+    heading?.focus();
+    heading?.scrollIntoView?.({ block: "nearest" });
+  }, [initialTab]);
   return (
     <div className="settings-editor">
       <h2>{tr("Settings")}</h2>
