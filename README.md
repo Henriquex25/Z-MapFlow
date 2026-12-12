@@ -28,7 +28,7 @@ See the **[full keyboard/controller matrix and hardware requirements](https://he
 ## Why Z-MapFlow?
 
 - **Edit directly on your layout.** Drag actions from the palette onto keys or encoders, swap assignments, and organize layers, macros and behaviors visually.
-- **Build from the editor.** Save and compile locally with Docker, follow progress and logs, and keep editing while the saved revision builds.
+- **Build from the editor.** Save and compile with Docker or the experimental integrated compiler, follow progress and logs, and keep editing while the saved revision builds.
 - **Diagnose firmware in the editor.** Enable USB logs per device, capture and export serial output under Settings → Diagnostics, and see which devices are recommended for a firmware update. See [diagnostics and update advice](https://henriquex25.github.io/Z-MapFlow/guide/diagnostics).
 - **Flash from the same app.** Use the guided UF2 flow to select a half, connect it in bootloader mode and send the matching firmware. Export artifacts whenever you need them later.
 
@@ -38,7 +38,7 @@ See the **[full keyboard/controller matrix and hardware requirements](https://he
 
 ### From a saved layout to guided flashing
 
-Compile your saved layout locally with Docker, then follow the flash wizard for each half. Choose the connected half, check its bootloader drive and review the matching firmware before sending—all from the same desktop app.
+Compile your saved layout locally with your selected build method, then follow the flash wizard for each half. Choose the connected half, check its bootloader drive and review the matching firmware before sending—all from the same desktop app.
 
 ![Z-MapFlow flash wizard at step 3, reviewing the left half, its bootloader drive and the matching UF2 firmware](docs/public/images/z-mapflow-flash-wizard.png)
 
@@ -63,13 +63,13 @@ On Sofle v2, each half’s OLED can be rotated 180° independently, with or with
 
 At startup, the app checks public stable GitHub releases. You can defer an update or save your changes, download and verify the update, install it and restart. The previous executable is retained for recovery.
 
-### Docker for firmware builds
+### Firmware compilation: Docker or integrated
 
-**The default build method requires Docker installed and running.** Install [Docker Engine or Docker Desktop](https://docs.docker.com/get-started/get-docker/) and start it before using **Build** or **Save and build**. The app needs access to the Docker daemon; Docker Desktop's active CLI context must be available to it.
+**Docker is the default and recommended method** for the widest set of supported builds. Install and start [Docker Engine or Docker Desktop](https://docs.docker.com/get-started/get-docker/) to use it.
 
-Editing and saving layouts, and importing/exporting keymaps, work without Docker. See the [firmware build guide](https://henriquex25.github.io/Z-MapFlow/guide/firmware).
+**Docker is optional for compatible projects.** In **Settings → Application → Firmware compiler**, select **Integrated (experimental)** on Linux x86_64 or Windows x64. The app downloads and verifies its pinned tools on first use, then reuses them offline. For compilation, no Docker, prepared package folder or separate developer tools are required beyond the app's automatic package download. The first tool download is large and compilation needs additional disk space. This method currently covers the pinned current-ZMK nRF52840 profiles for Sofle v2, Lily58 and wireless Silakka54. It does not cover ZMK Studio/nanopb, external firmware modules, legacy Sofle ZMK 0.3, the wired Silakka54 RP2040 ZMK profile or macOS. See [managed native environments](docs/native-environments.md) for storage controls and limits.
 
-**Application beta:** [0.5.0-beta.2](https://github.com/Henriquex25/Z-MapFlow/releases/tag/v0.5.0-beta.2) includes an optional **Integrated (experimental)** compiler under Settings → Application for supported Linux/Windows nRF52840 profiles. It downloads private tools automatically on first preparation; Docker and a prepared package folder are not required for that method. Download the complete application beta manually and follow its test instructions. Stable update prompts do not include betas. See [managed native environments](docs/native-environments.md) for supported profiles, storage controls and limits.
+Editing and saving layouts, and importing/exporting keymaps, work with either choice. See the [firmware build guide](https://henriquex25.github.io/Z-MapFlow/guide/firmware).
 
 ### Installation problems
 

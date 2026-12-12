@@ -42,6 +42,12 @@ For community testing from a feature branch, set `VERSION` to a beta/rc version 
 
 Compiler-only `native-env-*` prereleases supply tools to the application; they do not contain the desktop app. A community beta must include the application installers and reference publicly available, verified compiler packages. Testers download the application beta manually from the [full releases list](https://github.com/Henriquex25/Z-MapFlow/releases); stable apps do not offer beta updates. Once the corresponding stable version is published as Latest, a beta installation can update to it, including `0.5.0-beta.1` → `0.5.0`.
 
+## Promote the integrated compiler to an application release
+
+For `0.5.0`, keep **Integrated (experimental)** labelled as such in the app and documentation. Merge its tested feature PR with root `VERSION` set to `0.5.0`, wait for successful push CI on the resulting `main` commit, then run **Build release draft** on `main` without the prerelease option. The workflow produces a draft with Linux/Windows application assets. Review their checksums and installation, replace the generated summary with the reviewed [0.5.0 release notes](../releases/0.5.0), then publish the draft as **Latest**, with **Pre-release** off. Do not republish beta assets under the stable tag: the version and release binaries must match.
+
+Keep the pinned public `native-env-*` compiler dependency release separate. It contains tools, not an extra app installer; users install only Z-MapFlow. The app downloads and verifies the platform's pinned packages on first use, then reuses them offline. This keeps the app download smaller and does not require Docker for supported integrated profiles. A later ZMK/toolchain change needs new reviewed packages and an app catalog update; the stable app does not follow new tool releases automatically.
+
 ## Assets and update contract
 
 - `z-mapflow_VERSION_linux_amd64.tar.gz`: initial installation package, icon, license and installer.

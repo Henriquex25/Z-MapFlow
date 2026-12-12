@@ -4,13 +4,11 @@ A seleção de dispositivos também exibe [orientações de atualização](./dia
 
 ## Compilação
 
-Inicie o Docker e salve seu projeto. **Salvar e compilar** executa o fluxo completo; **Compilar** usa somente a revisão salva anteriormente. O container é temporário e utiliza cache para reduzir downloads posteriores.
+Salve o projeto e escolha o método em **Configurações → Aplicativo → Compilador do firmware**. **Salvar e compilar** executa o fluxo completo; **Compilar** usa somente a revisão salva anteriormente. Docker é o padrão recomendado pela compatibilidade mais ampla; suas compilações usam contêiner temporário e cache.
 
 Acompanhe a etapa e os logs no painel inferior. É possível editar enquanto uma compilação roda: o build continua associado à revisão original.
 
-As versões em desenvolvimento também oferecem **Configurações → Aplicativo → Compilador do firmware → Integrado (experimental)** para perfis nRF52840 compatíveis de Linux/Windows. Os pacotes ainda não foram publicados: o teste usa uma pasta de pacotes preparados correspondente ao catálogo do app. Consulte o [experimento de ambientes](../../native-environments). O histórico e o guia de flash identificam o compilador; trocar o ambiente pode recomendar atualizar todos os dispositivos, mas não exige por si só uma limpeza de pareamento.
-
-Quando os pacotes revisados forem publicados e habilitados no app, o método integrado oferecerá preparação automática, com aviso do tamanho antes da primeira compilação. O app gerencia a pasta de instalação e reutiliza as ferramentas nas próximas compilações; escolher uma pasta preparada faz parte apenas do protótipo atual.
+Para perfis nRF52840 compatíveis com o ZMK atual no Linux x86_64 e Windows x64, selecione **Integrado (experimental)** para compilar sem Docker. No primeiro uso, o app pede confirmação antes de baixar as ferramentas e mostra os tamanhos de download e disco. Ele prepara os pacotes em sua pasta de dados e os reutiliza offline. Não é preciso escolher uma pasta preparada. O método ainda não cobre ZMK Studio/nanopb, módulos externos de firmware, Sofle com ZMK 0.3, o perfil ZMK com fio do Silakka54 RP2040 ou macOS. Consulte os [ambientes nativos gerenciados](../../native-environments). O histórico e o guia de flash identificam o compilador; trocar de ambiente pode recomendar atualizar todos os dispositivos, mas não exige por si só uma limpeza de pareamento.
 
 Se o Docker não estiver instalado ou o daemon estiver inacessível, o painel de compilação exibe uma orientação curta. Para um projeto compatível, **Configurações do compilador** abre **Configurações → Aplicativo** para escolher **Integrado (experimental)**. O aviso não troca o método nem baixa ferramentas automaticamente; o diagnóstico fica em **Detalhes técnicos**.
 

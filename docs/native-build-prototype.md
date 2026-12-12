@@ -1,6 +1,6 @@
 # Portable native build experiment
 
-This developer experiment now includes an [optional integrated desktop compiler](native-environments.md). **Docker remains the default; native packages are unpublished and are not a released replacement.** Producers target Linux and Windows x86-64, the current pinned ZMK revision and an nRF52840 toolchain shared by compatible keyboards. See the dated results below for what was actually executed. macOS is outside this phase.
+This developer experiment now includes an [optional integrated desktop compiler](native-environments.md). **Docker remains the default; the optional integrated compiler uses published pinned packages and remains experimental.** Producers target Linux and Windows x86-64, the current pinned ZMK revision and an nRF52840 toolchain shared by compatible keyboards. See the dated results below for what was actually executed. macOS is outside this phase.
 
 The experiment asks whether a prepared package can compile firmware without Docker, a system Python/Git/compiler, network access during compilation, global package installation or changes to the user's shell configuration. It isolates dependencies and settings; it is **not a security sandbox**. The operating system's kernel, dynamic loader and compatible system libraries remain requirements.
 

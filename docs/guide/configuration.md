@@ -14,9 +14,9 @@ Exported `.keymap` bundles include the generated `.conf`, `build.yaml`, headers 
 
 ## Flags and transports
 
-**Settings → Application → Firmware compiler** selects Docker (default) or **Integrated (experimental)** for this computer. The integrated compiler is available in the complete application beta for supported Linux/Windows nRF52840 profiles. The app downloads and verifies its private tools after first-download consent; no Docker or prepared package folder is needed for this method. See the [environment experiment](../native-environments) for setup, storage controls and current limits. This preference does not change exported keyboard JSON. ZMK Studio/nanopb and external-module builds still require Docker with these initial packages.
+**Settings → Application → Firmware compiler** selects Docker (default) or **Integrated (experimental)** for this computer. The integrated compiler is available in the app for supported Linux/Windows nRF52840 profiles and remains experimental. The app downloads and verifies its private tools after first-download consent; no Docker or prepared package folder is needed for this method. See the [environment experiment](../native-environments) for setup, storage controls and current limits. This preference does not change exported keyboard JSON. ZMK Studio/nanopb and external-module builds still require Docker with these initial packages.
 
-The compiler panel groups download/disk sizes and actions; technical identifiers are under **Compiler details**. Manual local-package selection is reserved for unpublished maintainer prototypes; the beta manages its installation directory and downloads.
+The compiler panel groups download/disk sizes and actions; technical identifiers are under **Compiler details**. Manual local-package selection is reserved for unpublished maintainer prototypes; the app manages its installation directory and downloads.
 
 Compiler preparation shows byte progress during download, verification and extraction. Other preparation stages show an activity indicator. On Windows, generated build files automatically use a short temporary path when necessary, while compatible installed tools and the runtime cache are reused.
 

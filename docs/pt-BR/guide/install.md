@@ -46,15 +46,15 @@ Get-FileHash .\z-mapflow_VERSAO_windows_amd64_setup.exe -Algorithm SHA256
 
 Compare com a linha correspondente em `checksums.txt` da mesma release. O asset `z-mapflow_windows_amd64.exe` é usado pelo atualizador; prefira o arquivo de setup para instalar.
 
-Para compilar firmware, instale o [Docker Desktop para Windows](https://docs.docker.com/desktop/setup/install/windows-install/), habilite contêineres Linux (normalmente com WSL 2) e inicie o Docker. A edição/exportação de keymaps funciona sem Docker. Conecte o teclado diretamente ao Windows em bootloader para fazer flash; não é necessário passar o USB para o contêiner. O aplicativo usa a descoberta nativa de unidades do Windows e permite selecionar a unidade manualmente.
+Para projetos compatíveis, o compilador integrado experimental funciona sem Docker. O Docker Desktop continua sendo o padrão recomendado pela compatibilidade mais ampla; se optar por ele, habilite contêineres Linux (normalmente com WSL 2) e inicie-o. Conecte o teclado diretamente ao Windows em bootloader para fazer flash; não é necessário passar o USB para o contêiner. O aplicativo usa a descoberta nativa de unidades do Windows e permite selecionar a unidade manualmente.
 
-## Docker para compilar firmware
+## Escolha um método de compilação
 
-**O Docker precisa estar instalado e em execução para compilar o firmware do teclado.** Instale o [Docker Engine ou Docker Desktop](https://docs.docker.com/get-started/get-docker/) e inicie o serviço Docker ou o aplicativo Desktop antes de usar **Compilar** ou **Salvar e compilar**.
+**Docker é o padrão e o método recomendado** pela compatibilidade mais ampla. Para usá-lo, instale o [Docker Engine ou Docker Desktop](https://docs.docker.com/get-started/get-docker/) e inicie o serviço ou aplicativo. O Z-MapFlow precisa acessar o daemon e o contexto ativo do CLI; veja [problemas com Docker](./troubleshooting#docker-nao-e-encontrado).
 
-O Z-MapFlow precisa ter acesso ao serviço Docker. Docker Desktop funciona quando seu contexto ativo está disponível pelo CLI. Se o app não conseguir acessar o Docker, consulte [problemas com Docker](./troubleshooting#docker-nao-e-encontrado).
+**Integrado (experimental)** dispensa instalar Docker. Para um projeto nRF52840 compatível com o ZMK atual no Linux x86_64 ou Windows x64, abra **Configurações → Aplicativo → Compilador do firmware**, selecione **Integrado (experimental)** e compile. O app pede confirmação antes do primeiro download, instala as ferramentas em sua própria pasta de dados e depois as reutiliza offline. Não é preciso escolher pasta de pacotes nem instalar ferramentas de desenvolvimento. Confira os [perfis e limites de armazenamento](../../native-environments); para projetos fora deles, use Docker.
 
-Editar e salvar layouts e importar/exportar keymaps funciona sem Docker. Consulte [compilação e flash do firmware](./firmware) quando estiver pronto para compilar.
+Editar e salvar layouts e importar/exportar keymaps funciona com qualquer método. Consulte [compilação e flash do firmware](./firmware) para o fluxo completo.
 
 ## Problemas de instalação
 

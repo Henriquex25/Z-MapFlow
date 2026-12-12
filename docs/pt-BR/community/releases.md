@@ -56,6 +56,12 @@ Para testes da comunidade em uma branch de desenvolvimento, use `VERSION` com su
 
 As pré-releases `native-env-*` fornecem ferramentas ao app, mas não contêm o aplicativo. A beta da comunidade deve incluir os instaladores e apontar para pacotes do compilador já disponíveis e verificados. Os participantes baixam a beta manualmente na [lista de releases](https://github.com/Henriquex25/Z-MapFlow/releases); o atualizador da versão estável não oferece betas. Quando a versão estável correspondente for publicada como Latest, a beta poderá atualizá-la normalmente, inclusive de `0.5.0-beta.1` para `0.5.0`.
 
+## Levar o compilador integrado para a release do aplicativo
+
+Para `0.5.0`, mantenha **Integrado (experimental)** identificado como experimental no app e na documentação. Integre a PR validada com `VERSION` definido como `0.5.0`, aguarde o CI de push no commit resultante da `main` e execute **Build release draft** na `main`, sem marcar prerelease. O workflow gera um rascunho com os pacotes Linux/Windows. Revise os checksums e a instalação, substitua o resumo gerado pelas [notas revisadas da versão 0.5.0](../../releases/0.5.0) e publique como **Latest**, sem marcar **Pre-release**. Gere novos executáveis para a versão estável; não renomeie os assets da beta.
+
+Mantenha a release pública `native-env-*` com as ferramentas fixadas separada do app. Ela não é outro instalador: o usuário instala somente o Z-MapFlow. No primeiro uso do compilador integrado, o app baixa e verifica os pacotes da plataforma e depois os reutiliza offline. Assim o download do aplicativo fica menor e os perfis integrados compatíveis dispensam Docker. Para mudar a revisão do ZMK ou das ferramentas, serão necessários novos pacotes revisados e uma atualização do catálogo no app; a release estável não acompanha automaticamente novas versões das ferramentas.
+
 ## Notas da versão no app
 
 O aviso de atualização renderiza a descrição da release como Markdown, incluindo tabelas, tarefas, texto riscado, URLs automáticas e notas de rodapé. Ao editar um rascunho, use títulos, listas, links e blocos de código em Markdown. HTML e comentários HTML gerados são ignorados; escreva em Markdown o conteúdo que precisa aparecer no app. Links web abrem no navegador e as notas mantêm o idioma do autor. O renderizador é carregado somente ao expandir as notas.

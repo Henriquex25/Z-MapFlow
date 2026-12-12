@@ -1,6 +1,6 @@
 # Managed native environment prototype
 
-This is the managed-environment phase of the [native compiler experiment](native-build-prototype.md), now connected to the experimental desktop UI. Docker remains the default. The complete application beta enables public package preparation; hardware/community validation remains separate.
+The [native compiler experiment](native-build-prototype.md) is available as an optional **Integrated (experimental)** method in the desktop app. Docker remains the recommended default for broader compatibility. Published, pinned compiler packages download automatically; physical validation remains separate.
 
 ## Desktop experiment
 
@@ -10,7 +10,7 @@ The app embeds an allowlist in `internal/compilation/packages.json`, including c
 
 The panel separates installation status, download/disk sizes and actions. Version identifiers and extra explanations stay under **Compiler details**. The selected build method is the one used for subsequent builds.
 
-**Published beta packages download automatically.** Prepare the compiler in settings or start a compatible build, review the download size and approve the preparation. The app creates its private installation folder; users do not supply a prepared directory.
+**Published compiler packages download automatically.** Prepare the compiler in settings or start a compatible build, review the download size and approve the preparation. The app creates its private installation folder; users do not supply a prepared directory.
 
 For unpublished maintainer prototypes only, choose **Install local packages** and select a prepared distribution directory matching its embedded pin. The app validates it through the same hash/inventory path as HTTPS, without starting a local server. Arbitrary catalogs, URLs, checksums and SDK paths are not exposed as product settings. The folder is needed for repair/reinstallation while packages remain unpublished; installed builds do not need it. Windows CI stages full experimental packages as a temporary artifact; their generated entry must be reviewed/pinned before manual use in a regular app build. CI's desktop API test explicitly injects that run's entry into its isolated test service, not into production preferences.
 
@@ -175,9 +175,9 @@ It installs from a loopback server, stops that server, verifies the installation
 
 The first Linux run completed five Sofle targets in 260.57 s and two Lily58 targets after moving the store in 169.94 s. The five Sofle UF2s match the prior native/Docker artifacts byte-for-byte. [The Windows lifecycle run](https://github.com/Henriquex25/Z-MapFlow/actions/runs/46819778092) also passed both offline builds, the portable move and cleanup. Its five Sofle UF2s match Linux/Docker; the saved effective configs confirm dongle sleep off/reconnection repair on and peripheral sleep/portrait synchronization on. On both platforms, all three archives were requested once; cache cleanup left three installed components and zero temporary/workspace bytes. These are functional tests, not a new controlled benchmark. Physical testing and production distribution remain separate.
 
-## Application beta distribution
+## Application and compiler distribution
 
-`0.5.0-beta.1` packages the desktop application for Linux and Windows. Compiler-only `native-env-*` releases are dependencies, not application installers. The application beta must point at published, anonymously accessible compiler catalogs before it is announced. Stable update checks continue ignoring prereleases; a beta can later update to the matching stable version.
+`0.5.0-beta.1` and `0.5.0-beta.2` tested the Linux/Windows application and its pinned compiler packages. The `0.5.0` application release retains the same automatic preparation. Compiler-only `native-env-*` prereleases remain separate, public dependency archives; users install only Z-MapFlow. Keeping tool archives separate avoids bundling hundreds of MiB in every application download and allows each host to fetch only the packages matching its platform. The pinned catalog prevents an unreviewed package or new ZMK revision from being installed automatically. Stable update checks ignore prereleases of the application; this does not block the stable app from downloading its pinned compiler dependencies.
 
 Windows catalog schema 2 retains three installed components and adds pinned original-publisher archives to the runtime. The desktop obtains Git, the Microsoft C/C++ runtime packages and DTC directly from their original distribution URLs, verifies each complete archive, and assembles the private runtime without running package installation scripts. The rehosted base omits those payloads and the producer-only 7-Zip executable. The original publishers' notices are retained in the installed runtime. Total download/installed sizes include these additional archives. Complete assembled tools survive cache cleanup and support offline rebuilds; failed assembly never publishes a usable profile. Legacy schema 1 remains readable for previously installed prototype environments.
 

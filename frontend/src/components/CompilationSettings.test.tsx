@@ -64,6 +64,9 @@ it("keeps compiler preferences separate from project edits and explains unpublis
   expect(select).toHaveValue("docker");
   fireEvent.change(select, { target: { value: "native" } });
   expect(await screen.findByText("Compiler not installed")).toBeVisible();
+  expect(
+    screen.getByText("Experimental compiler. Docker is recommended for broader compatibility."),
+  ).toBeVisible();
   expect(screen.getByText(/Automatic download is not available in this prototype/)).toBeVisible();
   expect(screen.getByText("607 MiB")).toBeVisible();
   expect(screen.queryByText(/Docker remains the default/)).not.toBeInTheDocument();

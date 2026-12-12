@@ -18,7 +18,7 @@ features:
   - title: Arraste e solte as teclas
     details: Arraste ações para teclas ou encoders, troque atribuições e organize camadas, macros e comportamentos enquanto visualiza o layout físico.
   - title: Compile pelo editor
-    details: Salve e compile localmente com Docker. Acompanhe o progresso e os logs e continue editando enquanto a revisão salva é compilada.
+    details: Salve e compile com Docker ou com o compilador integrado experimental. Acompanhe o progresso e os logs enquanto a revisão salva é compilada.
   - title: Faça o flash pelo aplicativo
     details: Siga o fluxo UF2 guiado para cada metade. Conecte em modo bootloader e deixe o app enviar o firmware correspondente, ou exporte para depois.
 ---

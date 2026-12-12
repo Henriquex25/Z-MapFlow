@@ -1080,6 +1080,7 @@
   "Compiler installed": "Compilador instalado",
   "Compiler needs repair": "O compilador precisa de reparo",
   "Compiler not installed": "Compilador não instalado",
+  "Experimental compiler. Docker is recommended for broader compatibility.": "Compilador experimental. Recomendamos o Docker para maior compatibilidade.",
   "Repair compiler": "Reparar compilador",
   "Download and prepare": "Baixar e preparar",
   "Verify compiler": "Verificar compilador",

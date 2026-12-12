@@ -102,6 +102,9 @@ export function CompilationSettings() {
       )}
       {state?.provider === "native" && pack && (
         <div className="compiler-environment">
+          <p className="notice">
+            {tr("Experimental compiler. Docker is recommended for broader compatibility.")}
+          </p>
           <strong className="compiler-status" role="status">
             <span
               className={`status-dot ${installed?.state === "ready" ? "success" : "idle"}`}
