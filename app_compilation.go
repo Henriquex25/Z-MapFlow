@@ -98,8 +98,9 @@ func (a *App) buildProvider(p models.Project) (firmware.Provider, error) {
 
 func (a *App) compilerDownloadQuestion(platform string, pack *compilation.EnvironmentPackage) (runtime.MessageDialogOptions, string) {
 	affirmative, negative := a.tr("Download and build"), a.tr("Cancel")
-	// Windows QuestionDialog ignores custom labels and returns canonical Yes/No.
-	if platform == "windows" {
+	// Windows and Linux QuestionDialog ignore custom labels and return canonical
+	// Yes/No, even when the native buttons are displayed in the user's language.
+	if platform == "windows" || platform == "linux" {
 		affirmative, negative = "Yes", "No"
 	}
 	return runtime.MessageDialogOptions{Type: runtime.QuestionDialog, Title: a.tr("Prepare integrated compiler"), Message: a.tr("The first build downloads {0} MiB and installs about {1} GiB of tools. Additional working space is needed during preparation and compilation. This environment will be reused. Continue?", fmt.Sprintf("%.0f", float64(pack.DownloadBytes)/(1<<20)), fmt.Sprintf("%.1f", float64(pack.UnpackedBytes)/(1<<30))), Buttons: []string{affirmative, negative}, DefaultButton: negative, CancelButton: negative}, affirmative
