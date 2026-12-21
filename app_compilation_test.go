@@ -65,7 +65,7 @@ func TestCompilerActionsCannotOverlapBuildOrFirmwareOperations(t *testing.T) {
 	}
 }
 
-func TestCompilerDownloadCancellationPrecedesProjectSaveAndWindowsDefaultsNo(t *testing.T) {
+func TestCompilerDownloadCancellationCanBeRetriedBeforeProjectSave(t *testing.T) {
 	a := compilerApp(t, t.TempDir())
 	p, _ := a.projects.New("lily58")
 	for i := range a.compiler.Packages {
@@ -82,13 +82,37 @@ func TestCompilerDownloadCancellationPrecedesProjectSaveAndWindowsDefaultsNo(t *
 	if err != nil || session.HasSaved || a.GetBuildStatus() != nil {
 		t.Fatal("cancel changed saved project/build", session, err)
 	}
+	confirmations := 0
+	a.downloadConfirmation = func(options runtime.MessageDialogOptions) (string, error) {
+		confirmations++
+		// Linux/Windows return canonical values, independent of translated labels.
+		if goruntime.GOOS == "linux" || goruntime.GOOS == "windows" {
+			return "Yes", nil
+		}
+		return options.Buttons[0], nil
+	}
+	for i := 0; i < 2; i++ {
+		provider, err := a.buildProvider(p)
+		if err != nil || provider == nil {
+			t.Fatalf("confirmed retry %d rejected: %v", i+1, err)
+		}
+	}
+	if confirmations != 2 {
+		t.Fatalf("retries must each request consent: got %d", confirmations)
+	}
+}
+
+func TestCompilerDownloadQuestionUsesNativePlatformResponses(t *testing.T) {
+	a := compilerApp(t, t.TempDir())
 	pack := &compilation.EnvironmentPackage{DownloadBytes: 607 << 20, UnpackedBytes: 2 << 30}
 	_ = a.SetAppLanguage("pt-BR")
-	options, yes := a.compilerDownloadQuestion("windows", pack)
-	if yes != "Yes" || options.DefaultButton != "No" || !strings.Contains(options.Message, "607 MiB") || strings.Contains(options.Message, "{0}") {
-		t.Fatal(options, yes)
+	for _, platform := range []string{"windows", "linux"} {
+		options, yes := a.compilerDownloadQuestion(platform, pack)
+		if yes != "Yes" || options.DefaultButton != "No" || options.CancelButton != "No" || !strings.Contains(options.Message, "607 MiB") || strings.Contains(options.Message, "{0}") {
+			t.Fatal(platform, options, yes)
+		}
 	}
-	options, yes = a.compilerDownloadQuestion("linux", pack)
+	options, yes := a.compilerDownloadQuestion("darwin", pack)
 	if yes != "Baixar e compilar" || options.DefaultButton != "Cancelar" {
 		t.Fatal(options, yes)
 	}
