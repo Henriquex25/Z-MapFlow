@@ -42,6 +42,6 @@ The `build/windows/icon.ico` file is derived from the same PNG. Regenerate it wh
 
 ## Application version
 
-Edit only `internal/version/VERSION`. Run Wails through `python3 scripts/wails.py build` (or `dev` / `generate module`) so native metadata is supplied from that source. `wails.json` deliberately has no independently maintained `productVersion`; platform templates consume the generated value during the command.
+Edit only the root `VERSION` file. Run Wails through `python3 scripts/wails.py build` (or `dev` / `generate module`) so native metadata is supplied from that source. `wails.json` deliberately has no independently maintained `productVersion`; platform templates consume the generated value during the command.
 
 The in-app header and browser favicon import `build/appicon.png` directly. Linux embeds the same source as the window icon; the installer copies it for the application launcher. An installed Linux app refreshes that launcher image from its embedded icon on startup after a binary update. The Windows `build/windows/icon.ico` derivative has also been regenerated from this logo.

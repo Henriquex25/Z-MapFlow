@@ -1,7 +1,7 @@
 # Primeiros passos
 
 1. Selecione seu teclado e a variante de controladora correspondente ao hardware.
-2. Comece pelo layout padrão ou use **Importar projeto** para abrir um JSON do aplicativo ou um `.keymap`.
+2. Comece pelo layout padrão ou use **Importar** na barra lateral para abrir um `.keymap` ou um `.zip` de configurações completas.
 3. Escolha uma camada na lateral esquerda. Clique numa ação da paleta e depois numa tecla, ou arraste a ação para o layout.
 4. Clique numa tecla sem uma ação selecionada para editar seus parâmetros. **Escape** cancela a seleção da paleta.
 5. Use **Salvar** para persistir suas alterações localmente.
@@ -12,7 +12,7 @@ Consulte [Teclados compatíveis](./keyboards) para controladoras, encoders/displ
 
 A paleta inferior reúne teclas, modificadores, tap/hold, camadas, Bluetooth, mouse, recursos e idiomas. A busca expande a paleta quando está recolhida. Arraste a divisória para distribuir o espaço entre a paleta e o layout; Home ou duplo clique restaura a distribuição automática.
 
-Ações principais ficam na lateral direita, com ícones e tooltips. As camadas ficam à esquerda do teclado, com rolagem quando necessário.
+Ações principais ficam na lateral direita, com ícones e tooltips. O seletor de teclado usa a lista pesquisável do aplicativo, com espaçamento e tema consistentes no Windows e no Linux. Digitar filtra as opções; somente selecionar uma opção troca o teclado. As camadas ficam à esquerda do teclado, com rolagem quando necessário.
 
 A paleta de Teclas ocupa a largura disponível da janela, preservando a largura mínima das teclas. Em janelas menores, use a rolagem horizontal para alcançar as demais teclas. Selecione **Idioma das teclas** na paleta para acessar ABNT2 ou um idioma importado; veja [idiomas do teclado](./configuration#escolher-o-idioma-das-teclas).
 
@@ -29,10 +29,10 @@ Os cartões de comportamentos iniciam recolhidos. Nome, tipo e botões de atribu
 - **Salvar** persiste o projeto em edição sem compilar.
 - **Compilar** usa a última revisão salva.
 - **Salvar e compilar** salva e inicia o build dessa revisão.
-- **Exportar projeto** cria um JSON com os dados editáveis.
-- **Exportar keymap** gera os arquivos ZMK e seus acompanhantes necessários.
+- **Exportar** abre uma modal: escolha **Keymap ZMK (.keymap)** ou **Configurações completas (.zip)**, que inclui layout, firmware e preferências do aplicativo.
+- **Exportar → Keymap ZMK (.keymap)** gera os arquivos ZMK e seus acompanhantes necessários.
 
-**Descartar** restaura o último projeto salvo ou o estado inicial do projeto importado.
+Uma bolinha âmbar ao lado do seletor de teclado indica alterações não salvas. O tooltip explica o estado e orienta usar **Salvar** na barra lateral. A confirmação de importação de keymap também avisa que é preciso salvar. Antes de salvar o keymap importado, **Descartar** restaura o projeto aberto antes da importação; nos demais casos, restaura o último projeto salvo ou o estado inicial antes do primeiro salvamento.
 
 ## Apoiar o projeto
 

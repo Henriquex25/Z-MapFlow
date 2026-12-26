@@ -18,7 +18,7 @@ func TestKeymapBundlePreservesConfigAndProtectsCompanionFiles(t *testing.T) {
 		t.Fatal(e)
 	}
 	path := filepath.Join(t.TempDir(), "renamed.keymap")
-	bundle := KeymapBundle(path, files)
+	bundle := KeymapBundle(path, files, p)
 	expected := len(files) - 1 // West manifest remains user-owned.
 	if len(bundle) != expected {
 		t.Fatalf("bundle missing required companion files: %d", len(bundle))
@@ -66,7 +66,7 @@ func TestExportIntoConfigPlacesMatrixAtRepositoryRoot(t *testing.T) {
 	}
 	root := t.TempDir()
 	path := filepath.Join(root, "config", "sofle.keymap")
-	bundle := KeymapBundle(path, files)
+	bundle := KeymapBundle(path, files, p)
 	if _, ok := bundle[filepath.Join(root, "build.yaml")]; !ok {
 		t.Fatal("matrix must be at the repository root")
 	}

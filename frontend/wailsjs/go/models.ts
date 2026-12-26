@@ -1,12 +1,12 @@
 export namespace community {
-
+	
 	export class Status {
 	    prompt: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Status(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.prompt = source["prompt"];
@@ -16,7 +16,7 @@ export namespace community {
 }
 
 export namespace compilation {
-
+	
 	export class EnvironmentPackage {
 	    id: string;
 	    platform: string;
@@ -27,11 +27,11 @@ export namespace compilation {
 	    source: nativeenv.Source;
 	    downloadBytes: number;
 	    unpackedBytes: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new EnvironmentPackage(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -44,7 +44,7 @@ export namespace compilation {
 	        this.downloadBytes = source["downloadBytes"];
 	        this.unpackedBytes = source["unpackedBytes"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -68,11 +68,11 @@ export namespace compilation {
 	    status: string;
 	    progress: nativeenv.Progress;
 	    error: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Operation(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.action = source["action"];
@@ -80,7 +80,7 @@ export namespace compilation {
 	        this.progress = this.convertValues(source["progress"], nativeenv.Progress);
 	        this.error = source["error"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -107,11 +107,11 @@ export namespace compilation {
 	    unsupported?: string;
 	    store: nativeenv.Status;
 	    operation: Operation;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new State(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.busy = source["busy"];
@@ -122,7 +122,7 @@ export namespace compilation {
 	        this.store = this.convertValues(source["store"], nativeenv.Status);
 	        this.operation = this.convertValues(source["operation"], Operation);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -145,18 +145,18 @@ export namespace compilation {
 }
 
 export namespace diagnostics {
-
+	
 	export class Snapshot {
 	    port: string;
 	    running: boolean;
 	    text: string;
 	    error: string;
 	    truncated: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Snapshot(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.port = source["port"];
@@ -170,17 +170,17 @@ export namespace diagnostics {
 }
 
 export namespace firmware {
-
+	
 	export class Artifact {
 	    targetId: string;
 	    name: string;
 	    size: number;
 	    sha256: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Artifact(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.targetId = source["targetId"];
@@ -196,11 +196,11 @@ export namespace firmware {
 	    catalogId?: string;
 	    toolchainId?: string;
 	    components?: Record<string, string>;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Environment(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.provider = source["provider"];
@@ -227,11 +227,11 @@ export namespace firmware {
 	    error: string;
 	    logs: string[];
 	    artifacts: Artifact[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Build(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.failureCode = source["failureCode"];
@@ -250,7 +250,7 @@ export namespace firmware {
 	        this.logs = source["logs"];
 	        this.artifacts = this.convertValues(source["artifacts"], Artifact);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -269,15 +269,15 @@ export namespace firmware {
 		    return a;
 		}
 	}
-
+	
 	export class SourceFile {
 	    name: string;
 	    content: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new SourceFile(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
@@ -288,7 +288,7 @@ export namespace firmware {
 }
 
 export namespace flash {
-
+	
 	export class FlashAcknowledgement {
 	    buildId: string;
 	    receiptId: string;
@@ -296,11 +296,11 @@ export namespace flash {
 	    reset: boolean;
 	    status: string;
 	    detail: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new FlashAcknowledgement(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.buildId = source["buildId"];
@@ -318,11 +318,11 @@ export namespace flash {
 	    kind: string;
 	    retired: boolean;
 	    family: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new SetupDevice(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.controller = source["controller"];
@@ -337,11 +337,11 @@ export namespace flash {
 	    variantId: string;
 	    name: string;
 	    dongle: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new SetupOption(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.variantId = source["variantId"];
@@ -363,11 +363,11 @@ export namespace flash {
 	    resetDone: Record<string, string>;
 	    firmwareDone: Record<string, string>;
 	    pending?: FlashAcknowledgement;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new FlashPlan(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.supported = source["supported"];
@@ -384,7 +384,7 @@ export namespace flash {
 	        this.firmwareDone = source["firmwareDone"];
 	        this.pending = this.convertValues(source["pending"], FlashAcknowledgement);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -408,11 +408,11 @@ export namespace flash {
 	    name: string;
 	    update: boolean;
 	    reason: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Recommendation(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.deviceId = source["deviceId"];
@@ -425,11 +425,11 @@ export namespace flash {
 	    status: string;
 	    detail: string;
 	    receiptId?: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Result(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.status = source["status"];
@@ -437,17 +437,17 @@ export namespace flash {
 	        this.receiptId = source["receiptId"];
 	    }
 	}
-
-
+	
+	
 	export class Volume {
 	    path: string;
 	    name: string;
 	    board: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Volume(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.path = source["path"];
@@ -458,8 +458,55 @@ export namespace flash {
 
 }
 
-export namespace models {
+export namespace main {
+	
+	export class SettingsImportResult {
+	    kind: string;
+	    session: models.Session;
+	    locale: string;
+	    warnings: string[];
+	    applied: boolean;
+	    importedProject: boolean;
+	    recoveryPath: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SettingsImportResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.session = this.convertValues(source["session"], models.Session);
+	        this.locale = source["locale"];
+	        this.warnings = source["warnings"];
+	        this.applied = source["applied"];
+	        this.importedProject = source["importedProject"];
+	        this.recoveryPath = source["recoveryPath"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 
+}
+
+export namespace models {
+	
 	export class Behavior {
 	    children?: string;
 	    retroTap?: boolean;
@@ -480,11 +527,11 @@ export namespace models {
 	    tappingTermMs: number;
 	    quickTapMs: number;
 	    flavor: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Behavior(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.children = source["children"];
@@ -512,11 +559,11 @@ export namespace models {
 	    targetId: string;
 	    snippets?: string[];
 	    cmakeArgs?: string[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new BuildTarget(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.targetId = source["targetId"];
@@ -533,11 +580,11 @@ export namespace models {
 	    layerIds: string[];
 	    timeoutMs: number;
 	    slowRelease: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Combo(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.requirePriorIdleMs = source["requirePriorIdleMs"];
@@ -555,11 +602,11 @@ export namespace models {
 	    name: string;
 	    ifLayerIds: string[];
 	    thenLayerId: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new ConditionalLayer(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -571,11 +618,11 @@ export namespace models {
 	export class HeaderBundle {
 	    name: string;
 	    files: Record<string, string>;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new HeaderBundle(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
@@ -586,11 +633,11 @@ export namespace models {
 	    tappingTermMs: number;
 	    quickTapMs: number;
 	    flavor: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new HoldTapSettings(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.tappingTermMs = source["tappingTermMs"];
@@ -604,11 +651,11 @@ export namespace models {
 	    layerIds: string[];
 	    bindings: string[];
 	    processNext: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new InputProcessorChain(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -624,11 +671,11 @@ export namespace models {
 	    col: number;
 	    code: string;
 	    label: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new KeyAction(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.keymapIndex = source["keymapIndex"];
@@ -642,11 +689,11 @@ export namespace models {
 	    kind: string;
 	    binding: string;
 	    durationMs: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new MacroStep(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.kind = source["kind"];
@@ -662,11 +709,11 @@ export namespace models {
 	    tapMs: number;
 	    waitMs: number;
 	    steps: MacroStep[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Macro(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.parameterCount = source["parameterCount"];
@@ -677,7 +724,7 @@ export namespace models {
 	        this.waitMs = source["waitMs"];
 	        this.steps = this.convertValues(source["steps"], MacroStep);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -706,11 +753,11 @@ export namespace models {
 	    codeCCW: string;
 	    codeClick: string;
 	    clickKeymapIndex: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new SensorAction(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.inherited = source["inherited"];
@@ -729,11 +776,11 @@ export namespace models {
 	    name: string;
 	    keys: KeyAction[];
 	    sensors: SensorAction[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new LayerData(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -741,7 +788,7 @@ export namespace models {
 	        this.keys = this.convertValues(source["keys"], KeyAction);
 	        this.sensors = this.convertValues(source["sensors"], SensorAction);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -768,11 +815,11 @@ export namespace models {
 	    macros: Macro[];
 	    combos: Combo[];
 	    behaviors: Behavior[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new KeyboardLayout(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.inputProcessors = this.convertValues(source["inputProcessors"], InputProcessorChain);
@@ -783,7 +830,7 @@ export namespace models {
 	        this.combos = this.convertValues(source["combos"], Combo);
 	        this.behaviors = this.convertValues(source["behaviors"], Behavior);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -802,19 +849,19 @@ export namespace models {
 		    return a;
 		}
 	}
-
-
-
+	
+	
+	
 	export class Module {
 	    name: string;
 	    url: string;
 	    revision: string;
 	    import: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Module(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
@@ -839,11 +886,11 @@ export namespace models {
 	    bluetoothProfiles: number;
 	    sleep: boolean;
 	    sleepTimeoutMs: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Options(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.peripheralStatusSync = source["peripheralStatusSync"];
@@ -862,7 +909,7 @@ export namespace models {
 	        this.sleep = source["sleep"];
 	        this.sleepTimeoutMs = source["sleepTimeoutMs"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -891,11 +938,11 @@ export namespace models {
 	    board: string;
 	    shield: string;
 	    artifact: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Target(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.controller = source["controller"];
@@ -921,11 +968,11 @@ export namespace models {
 	    bootloaderBoards: string[];
 	    uf2Family: number;
 	    instructions: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Variant(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.files = source["files"];
@@ -940,7 +987,7 @@ export namespace models {
 	        this.uf2Family = source["uf2Family"];
 	        this.instructions = source["instructions"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -969,11 +1016,11 @@ export namespace models {
 	    width: number;
 	    height: number;
 	    sensorId: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Position(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.hidden = source["hidden"];
@@ -990,11 +1037,11 @@ export namespace models {
 	export class PluginAction {
 	    name: string;
 	    code: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new PluginAction(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
@@ -1023,11 +1070,11 @@ export namespace models {
 	    config: string;
 	    overlay: string;
 	    capabilities: string[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Plugin(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.disableSleep = source["disableSleep"];
@@ -1052,7 +1099,7 @@ export namespace models {
 	        this.overlay = source["overlay"];
 	        this.capabilities = source["capabilities"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -1071,8 +1118,8 @@ export namespace models {
 		    return a;
 		}
 	}
-
-
+	
+	
 	export class Project {
 	    schemaVersion: number;
 	    pluginId: string;
@@ -1087,11 +1134,11 @@ export namespace models {
 	    extraConfig?: string;
 	    headers?: Record<string, string>;
 	    buildTargets?: BuildTarget[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Project(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.schemaVersion = source["schemaVersion"];
@@ -1108,7 +1155,7 @@ export namespace models {
 	        this.headers = source["headers"];
 	        this.buildTargets = this.convertValues(source["buildTargets"], BuildTarget);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -1127,23 +1174,23 @@ export namespace models {
 		    return a;
 		}
 	}
-
+	
 	export class Session {
 	    project: Project;
 	    plugin: Plugin;
 	    hasSaved: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Session(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.project = this.convertValues(source["project"], Project);
 	        this.plugin = this.convertValues(source["plugin"], Plugin);
 	        this.hasSaved = source["hasSaved"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -1162,23 +1209,23 @@ export namespace models {
 		    return a;
 		}
 	}
-
+	
 
 }
 
 export namespace nativeenv {
-
+	
 	export class ComponentStatus {
 	    id: string;
 	    kind: string;
 	    references: string[];
 	    unpackedBytes: number;
 	    state: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new ComponentStatus(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -1195,11 +1242,11 @@ export namespace nativeenv {
 	    state: string;
 	    error?: string;
 	    unpackedBytes: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new ProfileStatus(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -1215,11 +1262,11 @@ export namespace nativeenv {
 	    component?: string;
 	    bytes: number;
 	    total: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Progress(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.stage = source["stage"];
@@ -1231,11 +1278,11 @@ export namespace nativeenv {
 	export class Source {
 	    url: string;
 	    sha256: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Source(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.url = source["url"];
@@ -1247,11 +1294,11 @@ export namespace nativeenv {
 	    components: ComponentStatus[];
 	    cacheBytes: number;
 	    pendingWorkspaces: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Status(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.profiles = this.convertValues(source["profiles"], ProfileStatus);
@@ -1259,7 +1306,7 @@ export namespace nativeenv {
 	        this.cacheBytes = source["cacheBytes"];
 	        this.pendingWorkspaces = source["pendingWorkspaces"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -1282,7 +1329,7 @@ export namespace nativeenv {
 }
 
 export namespace updates {
-
+	
 	export class Info {
 	    currentVersion: string;
 	    latestVersion: string;
@@ -1291,11 +1338,11 @@ export namespace updates {
 	    releaseUrl: string;
 	    notes: string;
 	    message: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Info(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.currentVersion = source["currentVersion"];
@@ -1311,11 +1358,11 @@ export namespace updates {
 	    stage: string;
 	    downloaded: number;
 	    total: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Progress(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.stage = source["stage"];
@@ -1327,15 +1374,15 @@ export namespace updates {
 }
 
 export namespace version {
-
+	
 	export class Info {
 	    version: string;
 	    commit: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Info(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.version = source["version"];

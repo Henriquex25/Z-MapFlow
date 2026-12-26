@@ -28,13 +28,13 @@ export class EditorBoundary extends Component<
               const p = useKeyboardStore.getState().project;
               if (!p) return;
               try {
-                await api.exportProject(p);
+                await api.exportSettings(p);
               } catch (e) {
                 this.setState({ exportError: String(e) });
               }
             }}
           >
-            {tr("Export current changes (JSON)")}{" "}
+            {tr("Export complete settings (.zip)")}{" "}
           </button>
           <button
             className="btn primary"

@@ -239,34 +239,20 @@ h3 {
   height: 28px;
   object-fit: contain;
 }
-.keyboard-select {
-  max-width: clamp(180px, 24vw, 300px);
-  background-color: transparent;
+.search-select.keyboard-select {
+  width: clamp(180px, 24vw, 300px);
+  flex-shrink: 0;
+}
+.keyboard-select .search-select-input {
+  min-height: 30px;
+  padding: 2px 32px 2px 8px;
+  background: transparent;
   color: var(--text-secondary);
-  border: 0;
-  padding: 2px 24px 2px 0;
+  border-color: transparent;
   font-size: var(--type-caption);
 }
-.keyboard-select option {
-  background: var(--surface);
-  color: var(--text);
-}
-.save-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--type-caption);
-  color: var(--success);
-}
-.save-state::before {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.save-state.unsaved {
-  color: var(--warning);
+.keyboard-select .search-select-input:focus {
+  border-color: var(--accent);
 }
 .btn {
   display: inline-flex;
@@ -457,8 +443,7 @@ h3 {
     box-shadow 0.15s;
 }
 /* Keep native select behavior while matching the app's field surfaces. */
-select.field,
-select.keyboard-select {
+select.field {
   -webkit-appearance: none;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b0b2c3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -481,8 +466,7 @@ select:disabled {
   cursor: not-allowed;
 }
 @media (forced-colors: active) {
-  select.field,
-  select.keyboard-select {
+  select.field {
     appearance: auto;
     background-image: none;
   }
@@ -1859,9 +1843,6 @@ select:disabled {
   .project-identity {
     gap: 6px;
   }
-  .save-state {
-    font-size: 11px;
-  }
   .palette-toolbar {
     gap: 9px;
   }
@@ -2942,4 +2923,87 @@ input[type="checkbox"]:focus-visible {
   align-items: center;
   gap: 8px;
   margin-top: auto;
+}
+
+.export-options {
+  display: grid;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+}
+.export-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+  margin: 0;
+}
+.export-option > input {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+.export-option > span {
+  min-width: 0;
+}
+.export-option .hint {
+  display: block;
+  margin-top: 6px;
+}
+.import-warning-list {
+  margin: 16px 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.unsaved-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  cursor: help;
+}
+.unsaved-indicator::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+.unsaved-indicator:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+.import-summary {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+.import-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.import-summary dt {
+  color: var(--text-secondary);
+}
+.import-summary dd {
+  text-align: right;
+}
+.import-save-reminder {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid #e7b15a70;
+  border-radius: 8px;
+  background: #e7b15a12;
+  color: var(--warning);
 }

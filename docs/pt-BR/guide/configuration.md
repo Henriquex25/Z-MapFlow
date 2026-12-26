@@ -10,11 +10,11 @@ Camadas, encoders, macros e comportamentos são carregados. Ausência de configu
 
 Includes locais `.dtsi`, condicionais e defines com parâmetros no próprio keymap exigem expansão prévia. Não há importação integral de qualquer repositório ZMK. A edição avançada preserva propriedades e subnós que não possuem formulário dedicado, sujeitos à validação do compilador.
 
-A exportação `.keymap` inclui `.conf`, `build.yaml`, headers e arquivos auxiliares do plugin, inclusive snippets e código do OLED. Mantenha esses arquivos juntos ao usar a configuração fora do app. A exportação não substitui o manifesto West existente; repositórios externos ainda precisam das dependências do plugin e da revisão ZMK indicada.
+A exportação `.keymap` inclui `.conf`, `build.yaml`, headers e arquivos auxiliares do plugin, inclusive snippets e código do OLED. Esse botão exporta fontes ZMK em vários arquivos; para um único ZIP com as preferências do app, use **Exportar → Configurações completas (.zip)**. Os nomes dos combos e das camadas condicionais acompanham o `.keymap` em um comentário de metadados, sem mudar o firmware. Preserve esse comentário ao editar externamente. Arquivos antigos sem metadados reaproveitam nomes do projeto salvo local quando os IDs correspondem; sem uma fonte contendo esses nomes, o app não consegue recuperá-los. Mantenha esses arquivos juntos ao usar a configuração fora do app. A exportação não substitui o manifesto West existente; repositórios externos ainda precisam das dependências do plugin e da revisão ZMK indicada.
 
 ## Flags e transportes
 
-Em **Configurações → Aplicativo → Compilador do firmware**, escolha Docker (padrão) ou **Integrado (experimental)** para este computador. A compilação integrada está disponível no aplicativo para os perfis nRF52840 compatíveis de Linux/Windows e continua experimental. O próprio app baixa e verifica as ferramentas privadas após a confirmação do primeiro download; esse método dispensa Docker e pasta de pacotes preparados. Consulte o [experimento de ambientes](../../native-environments) para instalação, gerenciamento de espaço e limitações atuais. Essa preferência não altera o JSON exportado do teclado. Com estes pacotes iniciais, compilações com ZMK Studio/nanopb ou módulos externos ainda precisam de Docker.
+Em **Configurações → Aplicativo → Compilador do firmware**, escolha Docker (padrão) ou **Integrado (experimental)** para este computador. A compilação integrada está disponível no aplicativo para os perfis nRF52840 compatíveis de Linux/Windows e continua experimental. O próprio app baixa e verifica as ferramentas privadas após a confirmação do primeiro download; esse método dispensa Docker e pasta de pacotes preparados. Consulte o [experimento de ambientes](../../native-environments) para instalação, gerenciamento de espaço e limitações atuais. Essa preferência não altera as opções de firmware do projeto; na exportação completa, acompanha as preferências do aplicativo. Com estes pacotes iniciais, compilações com ZMK Studio/nanopb ou módulos externos ainda precisam de Docker.
 
 O painel do compilador agrupa tamanhos de download/disco e ações; os identificadores técnicos ficam em **Detalhes do compilador**. A seleção manual de pacotes locais é reservada aos protótipos não publicados dos mantenedores; o app gerencia os downloads e a pasta de instalação.
 
@@ -97,3 +97,36 @@ Com dongle central, ative **Sincronizar camada e conexão com as metades** para 
 Salve, recompile e grave a metade alterada; mudar só o layout não exige limpar o pareamento. Ao ativar a sincronização pela primeira vez, atualize dongle e metades como no [guia do dongle](./dongle). Desativar o display preserva orientação e estilo. Trocar para um perfil sem suporte vertical remove esses ajustes.
 
 O modo usa rotação dos pixels por software e está **pendente de teste no OLED físico**. Testes de pixels, emulação e compilação não comprovam contraste, direção de leitura ou qualidade da rolagem no dispositivo. O modo horizontal continua disponível como alternativa.
+
+## Transferir configurações entre computadores
+
+Use os botões **Exportar** e **Importar** na barra lateral direita.
+
+**Exportar** abre uma modal com duas opções:
+
+- **Configurações completas (.zip):** projeto do teclado (layout, macros, combos, comportamentos, flags de firmware, variante com central/dongle, ajustes por alvo e headers personalizados), idioma da interface e preferência de compilador, inclusive **Integrado**. Inclui as edições válidas atuais, mesmo ainda não salvas.
+- **Keymap ZMK (.keymap):** layout e configuração de firmware, com os arquivos auxiliares necessários, mantendo as preferências do aplicativo fora da exportação. Não há exportação avulsa de JSON.
+
+**Importar** abre um único seletor de arquivos. Um `.keymap` importa apenas o projeto do teclado, mantendo as preferências do aplicativo; o app também procura seus arquivos auxiliares. Um `.zip` é validado como pacote completo do Z-MapFlow antes da confirmação e da aplicação. A importação de keymap sempre apresenta uma confirmação com teclado, variante e quantidades de camadas/recursos, avisando que é preciso salvar depois. Até salvar, **Descartar alterações** restaura o projeto aberto antes da primeira importação pendente, incluindo edições que já estavam em andamento. O projeto importado de um ZIP completo já fica salvo; a confirmação informa que essa aplicação é imediata.
+
+O ZIP contém somente `manifest.json`, `project.json` e `preferences.json`. Não inclui firmwares compilados, logs, caches, ferramentas baixadas, caminhos específicos da máquina, permissões para download nem registros do hardware já gravado. Atividade dos convites de apoio e estado temporário do editor (aba selecionada, zoom, cartões abertos) também continuam locais. Transferir configurações nunca compila nem grava um dispositivo.
+
+Antes da confirmação, a importação verifica plugin, versão do plugin, variante de hardware, referências do projeto e receita das fontes geradas. Se o plugin não existir ou o projeto for incompatível, exibe um aviso: ignora todo o projeto do teclado, mantém o projeto atual e permite importar as preferências compatíveis do aplicativo. Preferências de idioma/compilador não suportadas são ignoradas independentemente. ZIP corrompido ou formato de arquivo não suportado é recusado antes de aplicar alterações. Os itens ignorados aparecem na confirmação e no resultado. Uma importação parcial **não** deixa as receitas dos teclados iguais.
+
+O projeto importado com sucesso já fica salvo. Antes da substituição, o projeto atual (incluindo edições válidas ainda não salvas) e as preferências são gravados em `settings/previous-settings.zip` dentro da pasta de dados do aplicativo. O caminho aparece após a importação; importe esse ZIP para recuperar o estado anterior. Apenas a cópia de recuperação mais recente é mantida.
+
+A preferência pelo compilador integrado acompanha a transferência, sem ferramentas nem autorização para baixá-las. Os pacotes são escolhidos para o sistema operacional de destino; no mesmo sistema, o pacote fixado é preservado. Ambientes incompatíveis ficam explicitamente indisponíveis, sem troca silenciosa para Docker. Em um computador novo, continua valendo o fluxo normal de preparação/download.
+
+Use versões compatíveis do app e dos plugins nas duas máquinas. O arquivo verifica se o projeto gera a mesma receita de fontes, incluindo revisão ZMK e imagem de compilação. Isso não promete binários idênticos byte a byte entre sistemas operacionais ou toolchains diferentes. Para transferir novas alterações, exporte e importe novamente: é uma transferência manual, sem mesclagem automática nem servidor de sincronização.
+
+## Alterações ainda não salvas
+
+Uma bolinha âmbar aparece ao lado do seletor de teclado, na parte superior, enquanto houver alterações, um layout novo ainda não salvo ou campos inválidos pendentes. Pare o mouse sobre ela para ver o aviso; o indicador também pode receber foco pelo teclado. Não há faixa nem texto persistente ocupando o editor.
+
+Após importar um keymap, o tooltip informa que o layout ainda não foi salvo e orienta usar **Salvar** na barra lateral. A bolinha desaparece ao salvar com sucesso ou descartar as alterações. Uma falha ao salvar mantém o indicador e a possibilidade de recuperar o projeto anterior. Se esse projeto anterior já tinha edições não salvas, elas continuam pendentes após descartar a importação.
+
+## Clonar macros, combos e comportamentos
+
+O cabeçalho de cada item tem o botão **Clonar**, disponível mesmo com o cartão recolhido. A cópia aparece logo após o original, com um ID novo e um nome distinto (`(cópia)`, `(cópia 2)` etc.). Tempos, ações, parâmetros, posições de ativação e referências às camadas são preservados. Editar a cópia não modifica o original nem a configuração salva; salve o projeto para manter as cópias.
+
+Definições de comportamento podem ser clonadas independentemente. Personalizações globais, como `&sk`, continuam únicas: o botão Clonar fica desabilitado com uma explicação. Crie uma nova definição para ter uma configuração atribuível separadamente. Labels de subnós nativos e suas referências internas recebem novas identidades na definição clonada, preservando referências externas.

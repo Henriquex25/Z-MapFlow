@@ -3,7 +3,7 @@ import { DndContext, useDndContext } from "@dnd-kit/core";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it } from "vitest";
 import { ActionTray } from "./ActionTray";
-import { ComboEditor, MacroEditor } from "./ResourceEditor";
+import { ComboEditor, MacroEditor, BehaviorEditor } from "./ResourceEditor";
 import { ConditionalLayersEditor, newBehavior } from "./AdvancedResources";
 import { fixture } from "../test/fixtures";
 import { useKeyboardStore } from "../store/useKeyboardStore";
@@ -135,4 +135,55 @@ it("keeps macro actions on the collapsed header and conditional rules independen
   fireEvent.click(screen.getByRole("button", { name: "Hide settings for Copy" }));
   expect(article.getByRole("combobox", { name: "Conditional target layer" })).toBeVisible();
   expect(useKeyboardStore.getState().project!.layout.macros[0].tapMs).toBe(45);
+});
+
+it("clones macros, combos and behaviors from their collapsed headers", () => {
+  render(
+    <DndContext>
+      <MacroEditor onAssign={() => {}} />
+      <ComboEditor />
+      <BehaviorEditor onAssign={() => {}} />
+    </DndContext>,
+  );
+  for (const [kind, name] of [
+    ["macros", "Copy"],
+    ["combos", "First"],
+    ["behaviors", "Tap navigation"],
+  ] as const) {
+    const source = structuredClone(useKeyboardStore.getState().project!.layout[kind][0]);
+    const button = screen.getByRole("button", { name: `Clone ${name}` });
+    expect(button).toBeVisible();
+    expect(screen.getByRole("button", { name: `Show settings for ${name}` })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    fireEvent.click(button);
+    const copy = useKeyboardStore.getState().project!.layout[kind][1];
+    expect({ ...copy, id: source.id, name: source.name }).toEqual(source);
+    expect(
+      screen.getByRole("button", { name: `Show settings for ${name} (copy)` }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: `Clone ${name} (copy)` })).toBeVisible();
+  }
+});
+
+it("explains why a global built-in customization cannot be cloned", () => {
+  useKeyboardStore.getState().edit((p) =>
+    p.layout.behaviors.push({
+      ...newBehavior("sticky-key"),
+      id: "zm_sticky",
+      name: "Global sticky",
+      target: "sk",
+      bindings: [],
+    }),
+  );
+  render(
+    <DndContext>
+      <BehaviorEditor onAssign={() => {}} />
+    </DndContext>,
+  );
+  const button = screen.getByRole("button", { name: "Clone Global sticky" });
+  expect(button).toBeVisible();
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute("title", expect.stringContaining("unique"));
 });

@@ -61,5 +61,11 @@
   ],
   "the USB write was attempted but its workflow could not be saved: {0}": [
     0
+  ],
+  "Keyboard project skipped: {0}": [
+    0
+  ],
+  "Compiler preference skipped: {0}": [
+    0
   ]
 }

@@ -1,9 +1,10 @@
+import { SearchableSelect } from "./components/SearchableSelect";
 import { HelpTip } from "./components/HelpTip";
 import { sameBuild } from "./utils/buildStatus";
 import appIcon from "../../build/appicon.png";
 import { AppVersion } from "./components/AppVersion";
 import { CommunitySupport } from "./components/CommunitySupport";
-import { localizeMessage, tr, useLocale } from "./i18n";
+import { localizeMessage, tr, useLocale, useAppPreferences } from "./i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   DndContext,
@@ -32,9 +33,13 @@ import {
   Layers,
   Settings,
   RotateCcw,
-  FileDown,
   SaveAll,
 } from "lucide-react";
+import {
+  ExportDialog,
+  ImportWarningsDialog,
+  KeymapImportDialog,
+} from "./components/TransferDialogs";
 import { WorkspaceSplit } from "./components/WorkspaceSplit";
 import { api } from "./services/api";
 import { projectBindingError, validateBinding } from "./utils/bindingValidation";
@@ -84,6 +89,9 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [exportOpen, setExportOpen] = useState(false);
+  const [pendingKeymap, setPendingKeymap] = useState<Session | null>(null);
+  const [settingsWarnings, setSettingsWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [build, setBuild] = useState<Build | null>(null);
   const [drag, setDrag] = useState<IKeyAction | null>(null);
@@ -128,12 +136,13 @@ export default function App() {
   );
   const cannotSave = pendingErrors.length > 0 || !!projectError;
   const dirty = useMemo(
-    () => isDirty(project, savedProject ?? initialProject),
-    [project, savedProject, initialProject],
+    () => !!store.importBaseline || isDirty(project, savedProject ?? initialProject),
+    [project, savedProject, initialProject, store.importBaseline],
   );
   const report = useCallback((e: unknown) => setError(message(e)), []);
-  const initialize = async (session: Session) => {
-    store.initialize(session);
+  const initialize = async (session: Session, keymap = false) => {
+    if (keymap) store.importKeymap(session);
+    else store.initialize(session);
     try {
       const initial = await api.newProject(session.plugin.id);
       useKeyboardStore.setState({ template: initial.project });
@@ -263,6 +272,69 @@ export default function App() {
       report(e);
     }
   };
+  const exportSettings = async (complete: boolean) => {
+    if (!project || busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const path = await (complete ? api.exportSettings(project) : api.exportKeymap(project));
+      if (path) {
+        setExportOpen(false);
+        setNotice(tr(complete ? "Settings exported to {0}" : "Keymap exported to {0}", path));
+      }
+    } catch (e) {
+      report(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const importSettings = async () => {
+    if (!project || busy) return;
+    setSettingsWarnings([]);
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await api.importSettings(project);
+      if (!result.applied) return;
+      if (result.kind === "keymap") {
+        setPendingKeymap(result.session);
+        return;
+      }
+      useAppPreferences.getState().setLocale(result.locale === "pt-BR" ? "pt-BR" : "en");
+      if (result.importedProject) await initialize(result.session);
+      const warnings = result.warnings ?? [];
+      setSettingsWarnings(warnings);
+      setNotice(
+        tr(
+          warnings.length
+            ? "Compatible settings imported. Some settings were skipped. Previous settings: {0}"
+            : "Settings imported. Previous settings were saved to {0}",
+          result.recoveryPath,
+        ),
+      );
+    } catch (e) {
+      report(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const applyKeymapImport = async () => {
+    if (!pendingKeymap || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await initialize(pendingKeymap, true);
+      setPendingKeymap(null);
+      setTab("Layout");
+      setNotice("");
+    } catch (e) {
+      report(e);
+    } finally {
+      setBusy(false);
+    }
+  };
   const replace = (fn: () => void) => {
     if (dirty) setConfirm(() => fn);
     else fn();
@@ -372,38 +444,56 @@ export default function App() {
           <h1>Z-MapFlow</h1>
           <AppVersion />
           <div className="project-identity">
-            <select
+            <SearchableSelect
               className="keyboard-select"
-              aria-label={tr("Keyboard plugin")}
-              title={tr(plugin.name)}
-              disabled={busy}
+              label={tr("Keyboard plugin")}
               value={plugin.id}
-              onChange={(e) => {
-                const id = e.target.value;
+              options={plugins.map((p) => ({ value: p.id, label: tr(p.name) }))}
+              disabled={busy}
+              onChange={(id) => {
+                if (id === plugin.id) return;
                 replace(() => {
                   api.newProject(id).then(initialize).catch(report);
                 });
               }}
-            >
-              {plugins.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {tr(p.name)}
-                </option>
-              ))}
-            </select>
-            <span className={`save-state ${dirty || !savedProject ? "unsaved" : ""}`}>
-              {dirty ? tr("Unsaved changes") : savedProject ? tr("Saved") : tr("Not saved yet")}
-            </span>
+            />
+            {(dirty || !savedProject || pendingErrors.length > 0) && (
+              <span
+                className="unsaved-indicator"
+                role="status"
+                aria-label={tr("Unsaved changes")}
+                tabIndex={0}
+                title={
+                  tr(
+                    store.importBaseline
+                      ? "Imported layout is not saved. Use Save to keep it on this computer."
+                      : !savedProject && !dirty
+                        ? "This layout has not been saved yet. Use Save to keep it on this computer."
+                        : "Unsaved changes. Use Save to keep your layout and firmware settings.",
+                  ) + (cannotSave ? " " + tr("Fix the invalid fields before saving.") : "")
+                }
+              />
+            )}
           </div>
         </div>
         <div className="app-header-actions">
           <span id="app-update-status" className="app-update-slot" />
           <CommunitySupport
-            paused={busy || running || !!drag || !!confirm || !!sources || editingKey !== null}
+            paused={
+              busy ||
+              running ||
+              exportOpen ||
+              !!pendingKeymap ||
+              settingsWarnings.length > 0 ||
+              !!drag ||
+              !!confirm ||
+              !!sources ||
+              editingKey !== null
+            }
           />
         </div>
       </header>
-      {(error || store.error) && (
+      {!exportOpen && (error || store.error) && (
         <div className="notice error" role="alert">
           <span>{localizeMessage(error || store.error)}</span>
           <button
@@ -603,49 +693,37 @@ export default function App() {
           <aside className="action-sidebar" aria-label={tr("Project actions")}>
             <button
               className="btn icon-btn"
-              title={tr("Import a JSON project or ZMK keymap (.keymap)")}
-              aria-label={tr("Import project")}
-              disabled={busy}
-              onClick={() => replace(importProject)}
+              title={tr("Import a keymap (.keymap) or complete settings (.zip)")}
+              aria-label={tr("Import")}
+              disabled={busy || running}
+              onClick={importSettings}
             >
               <Upload size={16} />
             </button>
             <button
               className="btn icon-btn"
-              title={tr("Export JSON project")}
-              aria-label={tr("Export project")}
-              onClick={() =>
-                api
-                  .exportProject(project)
-                  .then((path) => {
-                    if (path) setNotice(tr("Project exported to {0}", path));
-                  })
-                  .catch(report)
-              }
+              title={tr("Export a keymap or complete settings")}
+              aria-label={tr("Export")}
+              disabled={busy || running || cannotSave}
+              onClick={() => {
+                setError("");
+                setExportOpen(true);
+              }}
             >
               <Download size={16} />
-            </button>
-            <button
-              className="btn icon-btn"
-              title={tr("Export ZMK keymap (.keymap)")}
-              aria-label={tr("Export keymap")}
-              onClick={() =>
-                api
-                  .exportKeymap(project)
-                  .then((path) => {
-                    if (path) setNotice(tr("Keymap exported to {0}", path));
-                  })
-                  .catch(report)
-              }
-            >
-              <FileDown size={17} />
             </button>
             <button
               className="btn icon-btn"
               aria-label={tr("Discard")}
               title={tr("Discard changes")}
               disabled={!dirty || busy}
-              onClick={() => replace(store.undoChanges)}
+              onClick={() =>
+                replace(() => {
+                  store.undoChanges();
+                  setNotice("");
+                  setError("");
+                })
+              }
             >
               <RotateCcw size={15} />
             </button>
@@ -748,6 +826,26 @@ export default function App() {
         notice={localizeMessage(notice)}
         onDismissNotice={() => setNotice("")}
       />
+      {pendingKeymap && (
+        <KeymapImportDialog
+          session={pendingKeymap}
+          hasUnsavedChanges={dirty || pendingErrors.length > 0}
+          busy={busy}
+          onClose={() => setPendingKeymap(null)}
+          onImport={applyKeymapImport}
+        />
+      )}
+      {exportOpen && (
+        <ExportDialog
+          busy={busy}
+          error={error}
+          onClose={() => setExportOpen(false)}
+          onExport={exportSettings}
+        />
+      )}
+      {settingsWarnings.length > 0 && (
+        <ImportWarningsDialog warnings={settingsWarnings} onClose={() => setSettingsWarnings([])} />
+      )}
       {context && (
         <LayerContextMenu
           x={context.x}
@@ -794,7 +892,9 @@ export default function App() {
             <h2 id="discard-title">{tr("Discard unsaved changes?")}</h2>
             <p className="hint my-4">
               {tr(
-                "Your current changes will be replaced. Export or save the project to keep them.",
+                store.importBaseline
+                  ? "The imported layout and its edits will be discarded. The previous project will be restored."
+                  : "Your current changes will be replaced. Export or save the project to keep them.",
               )}{" "}
             </p>
             <div className="flex justify-end gap-3">

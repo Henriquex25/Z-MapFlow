@@ -1,5 +1,5 @@
 import { HelpTip } from "./HelpTip";
-import { ArrowUp, ArrowDown, Trash2, Plus } from "lucide-react";
+import { ArrowUp, ArrowDown, Trash2, Plus, Copy } from "lucide-react";
 import { usePalettePicker } from "../store/usePalettePicker";
 import { SearchableSelect } from "./SearchableSelect";
 import { BehaviorCard } from "./BehaviorCard";
@@ -37,12 +37,14 @@ export const MacroEditor = memo(function MacroEditor({ onAssign }: AssignProps) 
     plugin,
     edit,
     removeResource,
+    cloneResource,
   } = useKeyboardStore(
     useShallow((s) => ({
       project: s.project,
       plugin: s.plugin,
       edit: s.edit,
       removeResource: s.removeResource,
+      cloneResource: s.cloneResource,
     })),
   );
   if (!p) return null;
@@ -96,7 +98,7 @@ export const MacroEditor = memo(function MacroEditor({ onAssign }: AssignProps) 
                   })
                 }
               />
-              <div className="flex gap-3 items-center">
+              <div className="flex flex-wrap gap-3 items-center">
                 <button
                   className="btn primary"
                   disabled={!!validateBinding(macroAction(m).code, p, plugin)}
@@ -105,6 +107,13 @@ export const MacroEditor = memo(function MacroEditor({ onAssign }: AssignProps) 
                   onClick={() => onAssign(macroAction(m))}
                 >
                   {tr("Assign to keyboard")}{" "}
+                </button>
+                <button
+                  className="btn"
+                  aria-label={tr("Clone {0}", m.name)}
+                  onClick={() => cloneResource("macros", m.id)}
+                >
+                  <Copy size={15} aria-hidden="true" /> {tr("Clone")}
                 </button>
                 <button className="btn danger" onClick={() => removeResource("macros", m.id)}>
                   {tr("Delete")}{" "}
@@ -317,6 +326,7 @@ export const BehaviorEditor = memo(function BehaviorEditor({ onAssign }: AssignP
     activeLayerId,
     edit,
     removeResource,
+    cloneResource,
   } = useKeyboardStore(
     useShallow((s) => ({
       project: s.project,
@@ -324,6 +334,7 @@ export const BehaviorEditor = memo(function BehaviorEditor({ onAssign }: AssignP
       activeLayerId: s.activeLayerId,
       edit: s.edit,
       removeResource: s.removeResource,
+      cloneResource: s.cloneResource,
     })),
   );
   const [triggerEditor, setTriggerEditor] = useState("");
@@ -452,6 +463,21 @@ export const BehaviorEditor = memo(function BehaviorEditor({ onAssign }: AssignP
                   onClick={() => onAssign(behaviorAction(b))}
                 >
                   {tr("Assign to keyboard")}{" "}
+                </button>
+                <button
+                  className="btn"
+                  aria-label={tr("Clone {0}", b.name)}
+                  disabled={!!b.target}
+                  title={
+                    b.target
+                      ? tr(
+                          "Built-in customizations are unique. Create a new behavior definition to use a separate configuration.",
+                        )
+                      : undefined
+                  }
+                  onClick={() => cloneResource("behaviors", b.id)}
+                >
+                  <Copy size={15} aria-hidden="true" /> {tr("Clone")}
                 </button>
                 <button className="btn danger" onClick={() => removeResource("behaviors", b.id)}>
                   {tr("Delete")}{" "}
@@ -722,6 +748,7 @@ export const ComboEditor = memo(function ComboEditor() {
     activeLayerId,
     edit,
     removeResource,
+    cloneResource,
     setActiveLayer,
   } = useKeyboardStore(
     useShallow((s) => ({
@@ -730,6 +757,7 @@ export const ComboEditor = memo(function ComboEditor() {
       activeLayerId: s.activeLayerId,
       edit: s.edit,
       removeResource: s.removeResource,
+      cloneResource: s.cloneResource,
       setActiveLayer: s.setActiveLayer,
     })),
   );
@@ -787,6 +815,13 @@ export const ComboEditor = memo(function ComboEditor() {
                   })
                 }
               />
+              <button
+                className="btn"
+                aria-label={tr("Clone {0}", combo.name)}
+                onClick={() => cloneResource("combos", combo.id)}
+              >
+                <Copy size={15} aria-hidden="true" /> {tr("Clone")}
+              </button>
               <button className="btn danger" onClick={() => removeResource("combos", combo.id)}>
                 {tr("Delete")}{" "}
               </button>
@@ -901,7 +936,9 @@ export const ComboEditor = memo(function ComboEditor() {
 });
 export function SettingsEditor({
   initialTab = "keyboard",
-}: { initialTab?: "keyboard" | "application" | "diagnostics" } = {}) {
+}: {
+  initialTab?: "keyboard" | "application" | "diagnostics";
+} = {}) {
   useLocale();
   const [tab, setTab] = useState<string>(initialTab);
   useEffect(() => {

@@ -8,6 +8,7 @@ import {firmware} from '../models';
 import {community} from '../models';
 import {compilation} from '../models';
 import {diagnostics} from '../models';
+import {main} from '../models';
 
 export function AcknowledgeFlash(arg1:string,arg2:string):Promise<flash.FlashPlan>;
 
@@ -27,7 +28,7 @@ export function ExportFirmware(arg1:string):Promise<string>;
 
 export function ExportKeymap(arg1:models.Project):Promise<string>;
 
-export function ExportProject(arg1:models.Project):Promise<string>;
+export function ExportSettings(arg1:models.Project,arg2:string):Promise<string>;
 
 export function FindBootloaders(arg1:string):Promise<Array<flash.Volume>>;
 
@@ -58,6 +59,8 @@ export function GetUpdateProgress():Promise<updates.Progress>;
 export function ImportHeaders():Promise<models.HeaderBundle>;
 
 export function ImportProject(arg1:string,arg2:string):Promise<models.Session>;
+
+export function ImportSettings(arg1:models.Project,arg2:string):Promise<main.SettingsImportResult>;
 
 export function InstallUpdate(arg1:string):Promise<void>;
 

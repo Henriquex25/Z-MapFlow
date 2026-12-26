@@ -25,7 +25,8 @@ vi.mock("./services/api", () => ({
     saveAndBuild: vi.fn(),
     build: vi.fn(),
     importProject: vi.fn(),
-    exportProject: vi.fn(),
+    exportSettings: vi.fn(),
+    importSettings: vi.fn(),
     exportKeymap: vi.fn(),
   },
 }));
@@ -59,6 +60,26 @@ beforeEach(() => {
   }));
 });
 
+const keymapResult = (
+  session: ReturnType<typeof fixture>,
+): Awaited<ReturnType<typeof api.importSettings>> => ({
+  kind: "keymap",
+  applied: true,
+  importedProject: true,
+  session,
+  locale: "en",
+  warnings: [],
+  recoveryPath: "",
+});
+
+async function confirmKeymapImport() {
+  const dialog = within(await screen.findByRole("dialog", { name: "Import keymap?" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Import keymap" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "Import keymap?" })).not.toBeInTheDocument(),
+  );
+}
+
 it("imports into the selected hardware and replaces all editable resources", async () => {
   const imported = fixture();
   imported.hasSaved = false;
@@ -73,51 +94,56 @@ it("imports into the selected hardware and replaces all editable resources", asy
       steps: [{ kind: "tap", binding: "&kp A", durationMs: 0 }],
     },
   ];
-  vi.mocked(api.importProject).mockResolvedValue(imported);
+  vi.mocked(api.importSettings).mockResolvedValue(keymapResult(imported));
   render(<App />);
   await screen.findByRole("textbox", { name: "Layer name" });
-  fireEvent.click(screen.getByRole("button", { name: "Import project" }));
+  fireEvent.click(screen.getByRole("button", { name: "Import" }));
+  await confirmKeymapImport();
   await waitFor(() =>
     expect(screen.getByRole("textbox", { name: "Layer name" })).toHaveValue("Importado"),
   );
-  expect(api.importProject).toHaveBeenCalledWith(
-    imported.project.pluginId,
-    imported.project.variantId,
+  expect(api.importSettings).toHaveBeenCalledWith(
+    expect.objectContaining({
+      pluginId: imported.project.pluginId,
+      variantId: imported.project.variantId,
+    }),
   );
   expect(useKeyboardStore.getState().project!.layout.macros).toHaveLength(1);
-  expect(useKeyboardStore.getState().savedProject).toBeNull();
+  expect(useKeyboardStore.getState().savedProject?.layout.layers[0].name).toBe("Base");
   expect(screen.getByRole("button", { name: /^Position 0:/ })).toHaveAccessibleName(
     "Position 0: &kp Z",
   );
 });
 
-it("exports the current unsaved layout as keymap and keeps JSON export available", async () => {
+it("exports the current unsaved layout as keymap through the export chooser", async () => {
   vi.mocked(api.exportKeymap).mockResolvedValue("/tmp/sofle.keymap");
-  vi.mocked(api.exportProject).mockResolvedValue("/tmp/project.json");
   render(<App />);
   const name = await screen.findByRole("textbox", { name: "Layer name" });
   fireEvent.change(name, { target: { value: "Edição atual" } });
-  fireEvent.click(screen.getByRole("button", { name: "Export keymap" }));
+  fireEvent.click(screen.getByRole("button", { name: "Export" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Export configuration" }));
+  fireEvent.click(dialog.getByRole("radio", { name: "ZMK keymap (.keymap)" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Export" }));
   await waitFor(() => expect(api.exportKeymap).toHaveBeenCalledTimes(1));
   expect(vi.mocked(api.exportKeymap).mock.calls[0][0].layout.layers[0].name).toBe("Edição atual");
   expect(api.save).not.toHaveBeenCalled();
+  expect(api.exportSettings).not.toHaveBeenCalled();
   expect(await screen.findByText("Keymap exported to /tmp/sofle.keymap")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Export project" }));
-  await waitFor(() => expect(api.exportProject).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole("dialog", { name: "Export configuration" })).not.toBeInTheDocument();
 });
 
 it("keeps the current layout when import fails or the file dialog is cancelled", async () => {
-  vi.mocked(api.importProject).mockRejectedValueOnce(new Error("Keymap incompatível"));
+  vi.mocked(api.importSettings).mockRejectedValueOnce(new Error("Keymap incompatível"));
   render(<App />);
   await screen.findByRole("textbox", { name: "Layer name" });
-  fireEvent.click(screen.getByRole("button", { name: "Import project" }));
+  fireEvent.click(screen.getByRole("button", { name: "Import" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Keymap incompatível");
   expect(screen.getByRole("textbox", { name: "Layer name" })).toHaveValue("Base");
-  vi.mocked(api.importProject).mockResolvedValueOnce(
-    {} as Awaited<ReturnType<typeof api.importProject>>,
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Import project" }));
-  await waitFor(() => expect(api.importProject).toHaveBeenCalledTimes(2));
+  vi.mocked(api.importSettings).mockResolvedValueOnce({ applied: false } as Awaited<
+    ReturnType<typeof api.importSettings>
+  >);
+  fireEvent.click(screen.getByRole("button", { name: "Import" }));
+  await waitFor(() => expect(api.importSettings).toHaveBeenCalledTimes(2));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "Layer name" })).toHaveValue("Base");
 });
@@ -192,13 +218,16 @@ it("enables discard before the first save and restores the latest saved revision
   vi.mocked(api.load).mockResolvedValue(session);
   render(<App />);
   await screen.findByRole("textbox", { name: "Layer name" });
-  expect(screen.getByText("Not saved yet")).toBeVisible();
+  expect(screen.getByRole("status", { name: "Unsaved changes" })).toHaveAttribute(
+    "title",
+    expect.stringContaining("This layout has not been saved yet"),
+  );
   expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Build" })).toBeDisabled();
   const palette = within(screen.getByRole("region", { name: "Action palette" }));
   fireEvent.click(palette.getByRole("button", { name: "Drag &kp C" }));
   fireEvent.click(screen.getByRole("button", { name: /^Position 0:/ }));
-  expect(screen.getByText("Unsaved changes")).toBeVisible();
+  expect(screen.getByRole("status", { name: "Unsaved changes" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Discard" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Discard" }));
   fireEvent.click(screen.getByRole("button", { name: "Discard and continue" }));
@@ -209,7 +238,10 @@ it("enables discard before the first save and restores the latest saved revision
   expect(
     within(screen.getByRole("button", { name: /^Position 0:/ })).getByText("KP"),
   ).toBeVisible();
-  expect(screen.getByText("Not saved yet")).toBeVisible();
+  expect(screen.getByRole("status", { name: "Unsaved changes" })).toHaveAttribute(
+    "title",
+    expect.stringContaining("This layout has not been saved yet"),
+  );
   expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
   expect(api.save).not.toHaveBeenCalled();
   expect(useKeyboardStore.getState().savedProject).toBeNull();
@@ -218,7 +250,9 @@ it("enables discard before the first save and restores the latest saved revision
     target: { value: "Primeiro salvo" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(screen.getByText("Saved")).toBeVisible());
+  await waitFor(() =>
+    expect(screen.queryByRole("status", { name: "Unsaved changes" })).not.toBeInTheDocument(),
+  );
   fireEvent.change(screen.getByRole("textbox", { name: "Layer name" }), {
     target: { value: "Outra edição" },
   });
@@ -583,10 +617,11 @@ it("imports native behaviors whose empty Go slices arrive as null without blanki
       },
     ]),
   );
-  vi.mocked(api.importProject).mockResolvedValue(imported);
+  vi.mocked(api.importSettings).mockResolvedValue(keymapResult(imported));
   render(<App />);
   await screen.findByRole("textbox", { name: "Layer name" });
-  fireEvent.click(screen.getByRole("button", { name: "Import project" }));
+  fireEvent.click(screen.getByRole("button", { name: "Import" }));
+  await confirmKeymapImport();
   await waitFor(() =>
     expect(screen.getByRole("textbox", { name: "Layer name" })).toHaveValue("Importado do ZMK"),
   );
@@ -604,15 +639,7 @@ it("keeps project actions in the right sidebar with accessible names and tooltip
   render(<App />);
   await screen.findByRole("textbox", { name: "Layer name" });
   const actions = within(screen.getByRole("complementary", { name: "Project actions" }));
-  for (const name of [
-    "Import project",
-    "Export project",
-    "Export keymap",
-    "Discard",
-    "Save",
-    "Build",
-    "Save and build",
-  ]) {
+  for (const name of ["Import", "Export", "Discard", "Save", "Build", "Save and build"]) {
     const button = actions.getByRole("button", { name });
     expect(button).toHaveAttribute("title");
     expect(button.textContent).toBe("");
@@ -632,6 +659,11 @@ it("keeps invalid raw code out of the project and blocks save until corrected", 
   fireEvent.change(raw, { target: { value: "fdsfsd" } });
   fireEvent.blur(raw);
   expect(raw).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByRole("status", { name: "Unsaved changes" })).toBeVisible();
+  expect(screen.getByRole("status", { name: "Unsaved changes" })).toHaveAttribute(
+    "title",
+    expect.stringContaining("Fix the invalid fields before saving."),
+  );
   expect(getProject().layout.layers[0].keys[0].code).toBe("&kp A");
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   expect(dialog.getByRole("button", { name: "Done" })).toBeDisabled();
@@ -867,4 +899,312 @@ it("opens Application compiler settings from Docker recovery without changing th
   expect(JSON.stringify(useKeyboardStore.getState().project)).toBe(before);
   expect(api.save).not.toHaveBeenCalled();
   expect(api.saveAndBuild).not.toHaveBeenCalled();
+});
+
+async function projectActions() {
+  await screen.findByRole("textbox", { name: "Layer name" });
+  return within(screen.getByRole("complementary", { name: "Project actions" }));
+}
+
+it("offers only keymap or complete settings export from one sidebar action", async () => {
+  vi.mocked(api.exportSettings).mockResolvedValue("/tmp/settings.zip");
+  render(<App />);
+  const actions = await projectActions();
+  act(() =>
+    useKeyboardStore.getState().edit((p) => {
+      p.layout.layers[0].name = "Unsaved recipe";
+    }),
+  );
+  fireEvent.click(actions.getByRole("button", { name: "Export" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Export configuration" }));
+  expect(dialog.getAllByRole("radio")).toHaveLength(2);
+  expect(dialog.getByRole("radio", { name: "Complete settings (.zip)" })).toBeChecked();
+  expect(
+    dialog.getByText(/layout, firmware configuration and application preferences/),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Export project" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Export keymap" })).not.toBeInTheDocument();
+  fireEvent.click(dialog.getByRole("button", { name: "Export" }));
+  await waitFor(() => expect(api.exportSettings).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(api.exportSettings).mock.calls[0][0].layout.layers[0].name).toBe(
+    "Unsaved recipe",
+  );
+  expect(api.exportKeymap).not.toHaveBeenCalled();
+});
+
+it("imports complete settings from the sidebar and updates the language and saved recipe", async () => {
+  const imported = fixture();
+  imported.project.layout.layers[0].name = "Notebook recipe";
+  vi.mocked(api.importSettings).mockResolvedValue({
+    kind: "complete",
+    applied: true,
+    importedProject: true,
+    session: imported,
+    locale: "pt-BR",
+    warnings: [],
+    recoveryPath: "/tmp/previous-settings.zip",
+  });
+  render(<App />);
+  const actions = await projectActions();
+  fireEvent.click(actions.getByRole("button", { name: "Import" }));
+  await waitFor(() => expect(getProject().layout.layers[0].name).toBe("Notebook recipe"));
+  expect(useAppPreferences.getState().locale).toBe("pt-BR");
+  expect(useKeyboardStore.getState().savedProject?.layout.layers[0].name).toBe("Notebook recipe");
+  expect(await screen.findByText(/previous-settings.zip/)).toBeVisible();
+  expect(screen.queryByRole("status", { name: "Alterações não salvas" })).not.toBeInTheDocument();
+});
+
+it("shows skipped plugin warnings after a partial import and keeps the keyboard", async () => {
+  vi.mocked(api.importSettings).mockResolvedValue({
+    kind: "complete",
+    applied: true,
+    importedProject: false,
+    locale: "en",
+    warnings: ["Keyboard project skipped: plugin not installed"],
+    recoveryPath: "/tmp/previous-settings.zip",
+  } as Awaited<ReturnType<typeof api.importSettings>>);
+  render(<App />);
+  const actions = await projectActions();
+  const current = getProject();
+  fireEvent.click(actions.getByRole("button", { name: "Import" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Some settings were skipped." }));
+  expect(dialog.getByText("Keyboard project skipped: plugin not installed")).toBeVisible();
+  expect(getProject()).toEqual(current);
+  fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("keeps the project and language when file selection is cancelled or import fails", async () => {
+  vi.mocked(api.importSettings).mockResolvedValue({ applied: false } as Awaited<
+    ReturnType<typeof api.importSettings>
+  >);
+  render(<App />);
+  const actions = await projectActions();
+  const current = getProject();
+  fireEvent.click(actions.getByRole("button", { name: "Import" }));
+  await waitFor(() => expect(api.importSettings).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(actions.getByRole("button", { name: "Import" })).toBeEnabled());
+  expect(getProject()).toEqual(current);
+  expect(useAppPreferences.getState().locale).toBe("en");
+  vi.mocked(api.importSettings).mockRejectedValue(new Error("Invalid settings ZIP"));
+  fireEvent.click(actions.getByRole("button", { name: "Import" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Invalid settings ZIP");
+  expect(getProject()).toEqual(current);
+});
+
+it("previews keymap imports and explains that they must be saved before replacing unsaved edits", async () => {
+  const imported = fixture();
+  imported.hasSaved = false;
+  imported.project.layout.layers[0].name = "Imported";
+  vi.mocked(api.importSettings).mockResolvedValue(keymapResult(imported));
+  render(<App />);
+  const actions = await projectActions();
+  fireEvent.change(screen.getByRole("textbox", { name: "Layer name" }), {
+    target: { value: "Unsaved" },
+  });
+  fireEvent.click(actions.getByRole("button", { name: "Import" }));
+  const preview = within(await screen.findByRole("dialog", { name: "Import keymap?" }));
+  expect(preview.getByText("You must save after importing.")).toBeVisible();
+  expect(preview.getByText(/You have unsaved edits/)).toBeVisible();
+  expect(preview.getByText("Test keyboard")).toBeVisible();
+  expect(getProject().layout.layers[0].name).toBe("Unsaved");
+  fireEvent.click(preview.getByRole("button", { name: "Cancel" }));
+  expect(getProject().layout.layers[0].name).toBe("Unsaved");
+  fireEvent.click(actions.getByRole("button", { name: "Import" }));
+  await confirmKeymapImport();
+  expect(getProject().layout.layers[0].name).toBe("Imported");
+  expect(useKeyboardStore.getState().savedProject?.layout.layers[0].name).toBe("Base");
+  expect(api.save).not.toHaveBeenCalled();
+});
+
+it("keeps transfer controls out of Application settings", async () => {
+  render(<App />);
+  await projectActions();
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Application" }));
+  expect(
+    screen.queryByRole("region", { name: "Transfer settings between computers" }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Transfer settings" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Export" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Import" })).toBeVisible();
+});
+
+it("closes the export chooser with Escape and restores focus without exporting", async () => {
+  render(<App />);
+  const actions = await projectActions();
+  const button = actions.getByRole("button", { name: "Export" });
+  button.focus();
+  fireEvent.click(button);
+  const dialog = screen.getByRole("dialog", { name: "Export configuration" });
+  const inside = within(dialog);
+  const primary = inside.getByRole("button", { name: "Export" });
+  const selected = inside.getByRole("radio", { name: "Complete settings (.zip)" });
+  primary.focus();
+  fireEvent.keyDown(primary, { key: "Tab" });
+  expect(selected).toHaveFocus();
+  fireEvent.keyDown(selected, { key: "Tab", shiftKey: true });
+  expect(primary).toHaveFocus();
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(button).toHaveFocus();
+  expect(api.exportSettings).not.toHaveBeenCalled();
+  expect(api.exportKeymap).not.toHaveBeenCalled();
+});
+
+it("keeps the export chooser open when saving is cancelled or fails", async () => {
+  vi.mocked(api.exportSettings).mockResolvedValue("");
+  render(<App />);
+  const actions = await projectActions();
+  fireEvent.click(actions.getByRole("button", { name: "Export" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Export configuration" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Export" }));
+  await waitFor(() => expect(api.exportSettings).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(dialog.getByRole("button", { name: "Export" })).toBeEnabled());
+  vi.mocked(api.exportSettings).mockRejectedValue(new Error("Cannot write ZIP"));
+  fireEvent.click(dialog.getByRole("button", { name: "Export" }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent("Cannot write ZIP");
+});
+
+it("shows only a small unsaved indicator in the header and clears it after saving", async () => {
+  render(<App />);
+  const actions = await projectActions();
+  expect(screen.queryByRole("status", { name: "Unsaved changes" })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "Layer name" }), {
+    target: { value: "Edited" },
+  });
+  const indicator = within(screen.getByRole("banner")).getByRole("status", {
+    name: "Unsaved changes",
+  });
+  expect(indicator).toBeVisible();
+  expect(indicator).toHaveAttribute(
+    "title",
+    "Unsaved changes. Use Save to keep your layout and firmware settings.",
+  );
+  expect(indicator.textContent).toBe("");
+  expect(indicator).toHaveAttribute("tabindex", "0");
+  expect(screen.queryByRole("button", { name: "Save layout" })).not.toBeInTheDocument();
+  expect(screen.queryByText("You have unsaved changes")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Macros" }));
+  expect(indicator).toBeVisible();
+  fireEvent.click(actions.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+  await waitFor(() =>
+    expect(screen.queryByRole("status", { name: "Unsaved changes" })).not.toBeInTheDocument(),
+  );
+});
+
+it("keeps the imported-layout tooltip after a failed save and clears the dot only after saving", async () => {
+  const imported = fixture();
+  imported.hasSaved = false;
+  imported.project.layout.layers[0].name = "Notebook";
+  vi.mocked(api.importSettings).mockResolvedValue(keymapResult(imported));
+  vi.mocked(api.save).mockRejectedValueOnce(new Error("Cannot save layout"));
+  render(<App />);
+  const actions = await projectActions();
+  fireEvent.click(actions.getByRole("button", { name: "Import" }));
+  await confirmKeymapImport();
+  expect(screen.getByRole("status", { name: "Unsaved changes" })).toHaveAttribute(
+    "title",
+    "Imported layout is not saved. Use Save to keep it on this computer.",
+  );
+  fireEvent.click(actions.getByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Cannot save layout");
+  expect(screen.getByRole("status", { name: "Unsaved changes" })).toBeVisible();
+  await waitFor(() => expect(actions.getByRole("button", { name: "Save" })).toBeEnabled());
+  fireEvent.click(actions.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("status", { name: "Unsaved changes" })).not.toBeInTheDocument(),
+  );
+  expect(useKeyboardStore.getState().savedProject?.layout.layers[0].name).toBe("Notebook");
+  expect(useKeyboardStore.getState().importBaseline).toBeNull();
+});
+
+it("discards an imported keymap back to the previous project before saving", async () => {
+  const imported = fixture();
+  imported.hasSaved = false;
+  imported.project.layout.layers[0].name = "Imported";
+  vi.mocked(api.importSettings).mockResolvedValue(keymapResult(imported));
+  render(<App />);
+  const actions = await projectActions();
+  fireEvent.click(actions.getByRole("button", { name: "Import" }));
+  await confirmKeymapImport();
+  fireEvent.click(actions.getByRole("button", { name: "Discard" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Discard unsaved changes?" }));
+  expect(dialog.getByText(/previous project will be restored/)).toBeVisible();
+  fireEvent.click(dialog.getByRole("button", { name: "Discard and continue" }));
+  expect(getProject().layout.layers[0].name).toBe("Base");
+  expect(screen.queryByRole("status", { name: "Unsaved changes" })).not.toBeInTheDocument();
+  expect(api.save).not.toHaveBeenCalled();
+});
+
+it("requires saving an imported keymap even when its contents match the current project", async () => {
+  vi.mocked(api.importSettings).mockResolvedValue(keymapResult(fixture()));
+  render(<App />);
+  const actions = await projectActions();
+  fireEvent.click(actions.getByRole("button", { name: "Import" }));
+  await confirmKeymapImport();
+  expect(screen.getByRole("status", { name: "Unsaved changes" })).toHaveAttribute(
+    "title",
+    expect.stringContaining("Imported layout is not saved"),
+  );
+  expect(actions.getByRole("button", { name: "Discard" })).toBeEnabled();
+});
+
+it("uses the app dropdown for keyboard plugins and commits only an explicit selection", async () => {
+  const session = fixture();
+  const other = structuredClone(session);
+  other.plugin.id = "other";
+  other.plugin.name = "Other keyboard";
+  other.project.pluginId = "other";
+  vi.mocked(api.plugins).mockResolvedValue([session.plugin, other.plugin]);
+  vi.mocked(api.newProject).mockImplementation(async (id) => (id === "other" ? other : session));
+  render(<App />);
+  await projectActions();
+  vi.mocked(api.newProject).mockClear();
+  const picker = screen.getByRole("combobox", { name: "Keyboard plugin" });
+  expect(picker.tagName).toBe("INPUT");
+  fireEvent.focus(picker);
+  const list = within(screen.getByRole("listbox", { name: "Keyboard plugin" }));
+  expect(list.getByRole("option", { name: "Test keyboard" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(list.getByRole("option", { name: "Other keyboard" })).toHaveClass("search-select-option");
+  fireEvent.change(picker, { target: { value: "Other keyboard" } });
+  expect(api.newProject).not.toHaveBeenCalled();
+  fireEvent.keyDown(picker, { key: "Escape" });
+  expect(picker).toHaveValue("Test keyboard");
+  fireEvent.focus(picker);
+  fireEvent.click(screen.getByRole("option", { name: "Test keyboard" }));
+  expect(api.newProject).not.toHaveBeenCalled();
+  fireEvent.click(picker);
+  fireEvent.click(screen.getByRole("option", { name: "Other keyboard" }));
+  await waitFor(() => expect(getProject().pluginId).toBe("other"));
+  expect(picker).toHaveValue("Other keyboard");
+});
+
+it("keeps unsaved-change confirmation when switching keyboard plugins through the dropdown", async () => {
+  const session = fixture();
+  const other = structuredClone(session);
+  other.plugin.id = "other";
+  other.plugin.name = "Other keyboard";
+  other.project.pluginId = "other";
+  vi.mocked(api.plugins).mockResolvedValue([session.plugin, other.plugin]);
+  vi.mocked(api.newProject).mockImplementation(async (id) => (id === "other" ? other : session));
+  render(<App />);
+  await projectActions();
+  fireEvent.change(screen.getByRole("textbox", { name: "Layer name" }), {
+    target: { value: "Unsaved edit" },
+  });
+  vi.mocked(api.newProject).mockClear();
+  const picker = screen.getByRole("combobox", { name: "Keyboard plugin" });
+  fireEvent.focus(picker);
+  fireEvent.click(screen.getByRole("option", { name: "Other keyboard" }));
+  expect(getProject().pluginId).toBe("test");
+  expect(api.newProject).not.toHaveBeenCalled();
+  const confirmation = within(screen.getByRole("dialog", { name: "Discard unsaved changes?" }));
+  fireEvent.click(confirmation.getByRole("button", { name: "Keep editing" }));
+  expect(picker).toHaveValue("Test keyboard");
+  expect(getProject().layout.layers[0].name).toBe("Unsaved edit");
 });

@@ -14,7 +14,7 @@ Exported `.keymap` bundles include the generated `.conf`, `build.yaml`, headers 
 
 ## Flags and transports
 
-**Settings → Application → Firmware compiler** selects Docker (default) or **Integrated (experimental)** for this computer. The integrated compiler is available in the app for supported Linux/Windows nRF52840 profiles and remains experimental. The app downloads and verifies its private tools after first-download consent; no Docker or prepared package folder is needed for this method. See the [environment experiment](../native-environments) for setup, storage controls and current limits. This preference does not change exported keyboard JSON. ZMK Studio/nanopb and external-module builds still require Docker with these initial packages.
+**Settings → Application → Firmware compiler** selects Docker (default) or **Integrated (experimental)** for this computer. The integrated compiler is available in the app for supported Linux/Windows nRF52840 profiles and remains experimental. The app downloads and verifies its private tools after first-download consent; no Docker or prepared package folder is needed for this method. See the [environment experiment](../native-environments) for setup, storage controls and current limits. This preference does not change the project firmware options; complete export includes it as an application preference. ZMK Studio/nanopb and external-module builds still require Docker with these initial packages.
 
 The compiler panel groups download/disk sizes and actions; technical identifiers are under **Compiler details**. Manual local-package selection is reserved for unpublished maintainer prototypes; the app manages its installation directory and downloads.
 
@@ -95,3 +95,38 @@ With a central dongle, enable **Synchronize layer and connection with halves** t
 Save, rebuild and flash the changed half; the layout alone requires no pairing reset. If enabling synchronization for the first time, update the dongle and both halves as described in the [dongle guide](./dongle). Disabling Display preserves orientation/style for later use. Switching to a profile without portrait support removes its portrait settings.
 
 This mode uses software pixel rotation and is **pending physical OLED testing**. Automated pixel tests, emulation and firmware builds cannot establish contrast, reading direction or real-device scrolling quality. Keep the horizontal layout available as a fallback.
+
+## Transfer settings between computers
+
+Use **Export** and **Import** in the right sidebar.
+
+**Export** opens a dialog with two options:
+
+- **Complete settings (.zip):** the keyboard project (layout, macros, combos, behaviors, firmware flags, central/dongle hardware variant, per-target settings and custom headers), interface language and compiler preference, including **Integrated**. The current valid edits are included even if they have not been saved.
+- **ZMK keymap (.keymap):** keyboard layout and firmware configuration, with the required companion files, excluding application preferences. Standalone JSON export is no longer offered.
+
+**Import** opens one file picker. A `.keymap` imports only the keyboard project, retaining application preferences and looking for companion files. A `.zip` is validated as a complete Z-MapFlow settings archive before confirmation and application. Keymap import always previews the keyboard, hardware variant and layer/resource counts, explaining that saving is required afterward. Until saving, **Discard changes** restores the project open before the first pending import, including pre-existing edits. A keyboard project imported from a complete ZIP is saved immediately; its confirmation explicitly explains this.
+
+The ZIP contains only `manifest.json`, `project.json` and `preferences.json`. Build outputs, firmware binaries, logs, caches, downloaded tools, machine-specific paths, download permissions and records of previously flashed hardware are excluded. Community invitation activity and temporary editor state (selected tab, zoom, open cards) are also local. Transferring settings never compiles or flashes a device.
+
+The import checks the plugin, plugin version, hardware variant, project references and generated source recipe before asking for confirmation. An unavailable plugin or incompatible project produces a warning: the whole keyboard project is skipped, the current keyboard project stays unchanged, and compatible application preferences can still be imported. Unsupported language/compiler preferences are skipped independently. A corrupt ZIP or unsupported archive format is rejected before applying changes. The confirmation lists any skipped parts; the final message repeats the warnings. A partial import does **not** make both keyboards' recipes identical.
+
+A successful complete project import is saved immediately. Before replacement, the current project (including valid unsaved edits) and preferences are written to `settings/previous-settings.zip` inside the application data directory. Its location appears after import; import this ZIP to recover the previous settings. Only the latest recovery copy is retained.
+
+Integrated compiler selection transfers without tools or permission to download them. Packages are resolved for the destination OS; the same-platform environment pin is retained. Unsupported environments remain explicitly unavailable rather than silently switching to Docker. The normal preparation/download flow still applies on a new computer.
+
+Use compatible app/plugin versions on both computers. The archive checks that the project generates the same source recipe, including the ZMK revision and build image. It does not promise byte-identical firmware binaries across different operating systems or toolchains. To move later edits, export and import again: this is a manual transfer, without automatic merging or a synchronization server.
+
+## Changes that have not been saved
+
+A small amber dot appears next to the keyboard selector at the top while there are changes, a new unsaved layout, or pending invalid fields. Hover to read its tooltip; the indicator is also keyboard-focusable. There is no persistent banner or status text occupying the editor.
+
+After keymap import, the tooltip explains that the layout has not been saved and points to **Save** in the sidebar. The dot clears after saving successfully or discarding changes. A failed save keeps the indicator and the option to recover the previous project. If that previous project already had unsaved edits, those edits remain pending after discarding the import.
+
+## Clone macros, combos and behaviors
+
+Each item's header has a **Clone** button, available while the card is collapsed. The copy appears immediately after the original, with a new ID and a distinct name (`(copy)`, `(copy 2)`, etc.). Timing, actions, parameters, trigger positions and layer references are preserved. Editing the copy does not modify the original or the saved snapshot; save the project to keep your copies.
+
+Behavior definitions can be cloned independently. Global customizations such as `&sk` remain unique: their Clone button is disabled with an explanation. Create a new behavior definition for an independently assignable configuration. Native subnode labels and their internal references receive new identities in a cloned definition, preserving external references.
+
+The **Export → ZMK keymap** action writes ZMK sources and companion files. For a single ZIP that also includes application preferences, use **Export → Complete settings (.zip)**. Exported keymaps preserve combo and conditional-layer names in an editor metadata comment without changing firmware sources. Keep this comment when editing externally. Legacy files without metadata reuse names from the locally saved project when IDs match. Names absent from both the file and the local project cannot be recovered automatically.

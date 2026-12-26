@@ -62,7 +62,7 @@ func TestBuildSettingsRoundTripAndShellQuoting(t *testing.T) {
 		}
 	}
 	path := filepath.Join(dir, "sofle.keymap")
-	if e = WriteKeymapBundle(path, KeymapBundle(path, files), false); e != nil {
+	if e = WriteKeymapBundle(path, KeymapBundle(path, files, p), false); e != nil {
 		t.Fatal(e)
 	}
 	round, e := keymap.ImportFile(path, p, r)

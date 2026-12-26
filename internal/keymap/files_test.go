@@ -38,7 +38,7 @@ func TestCustomLanguageHeadersBundledRecursively(t *testing.T) {
 		t.Fatal(e)
 	}
 	dest := filepath.Join(t.TempDir(), "sofle.keymap")
-	if e = firmware.WriteKeymapBundle(dest, firmware.KeymapBundle(dest, files), false); e != nil {
+	if e = firmware.WriteKeymapBundle(dest, firmware.KeymapBundle(dest, files, p), false); e != nil {
 		t.Fatal(e)
 	}
 	again, e := keymap.ImportFile(dest, p, r)
