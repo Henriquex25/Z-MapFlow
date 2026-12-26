@@ -244,6 +244,10 @@ func (a *App) ImportProject(pluginID, variantID string) (models.Session, error) 
 	if err != nil || path == "" {
 		return models.Session{}, err
 	}
+	return a.importProjectFile(path, pluginID, variantID)
+}
+
+func (a *App) importProjectFile(path, pluginID, variantID string) (models.Session, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return models.Session{}, err
@@ -272,6 +276,13 @@ func (a *App) ImportProject(pluginID, variantID string) (models.Session, error) 
 		if variantID != "" {
 			p.VariantID = variantID
 		}
+		// Older exports contain only technical node IDs. Reuse presentation
+		// names from this keyboard's saved project; all imported settings still
+		// come from the selected file and hardware defaults.
+		if current, e := a.projects.Load(); e == nil && current.Project.PluginID == p.PluginID {
+			p.Layout.Combos = current.Project.Layout.Combos
+			p.Layout.ConditionalLayers = current.Project.Layout.ConditionalLayers
+		}
 		p, err = keymap.ImportFile(path, p, a.registry)
 		if err != nil {
 			return models.Session{}, err
@@ -290,20 +301,6 @@ func (a *App) ImportProject(pluginID, variantID string) (models.Session, error) 
 	d, _ := a.registry.Get(p.PluginID)
 	return models.Session{Project: p, Plugin: d.Descriptor()}, nil
 }
-func (a *App) ExportProject(p models.Project) (string, error) {
-	if err := a.ready(); err != nil {
-		return "", err
-	}
-	if err := project.Validate(p, a.registry); err != nil {
-		return "", err
-	}
-	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{Title: a.tr("Export project"), DefaultFilename: "z-mapflow.json", Filters: []runtime.FileFilter{{DisplayName: a.tr("Z-MapFlow project"), Pattern: "*.json"}}})
-	if err != nil || path == "" {
-		return "", err
-	}
-	return path, storage.AtomicJSON(path, p)
-}
-
 func (a *App) ExportKeymap(p models.Project) (string, error) {
 	if err := a.ready(); err != nil {
 		return "", err
@@ -319,7 +316,7 @@ func (a *App) ExportKeymap(p models.Project) (string, error) {
 	if !strings.EqualFold(filepath.Ext(path), ".keymap") {
 		path += ".keymap"
 	}
-	bundle := firmware.KeymapBundle(path, files)
+	bundle := firmware.KeymapBundle(path, files, p)
 	conflicts, err := firmware.BundleConflicts(path, bundle)
 	if err != nil {
 		return "", err

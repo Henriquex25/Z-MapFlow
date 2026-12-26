@@ -279,3 +279,201 @@ it("does not create encoder clicks when adding or clearing a rotation-only layer
   state().clearLayer(0);
   expect(state().project!.layout.layers[0].sensors[0].codeClick).toBe("");
 });
+
+describe("resource cloning", () => {
+  it("creates independent copies with unique names/IDs while preserving references and saved snapshots", () => {
+    const s = fixture();
+    s.project.layout.macros = [
+      {
+        id: "zm_macro",
+        name: "Sequence",
+        tapMs: 35,
+        waitMs: 80,
+        parameterCount: 1,
+        parameters: ["A"],
+        steps: [{ kind: "tap", binding: "&kp MACRO_PLACEHOLDER", durationMs: 0 }],
+      },
+    ];
+    s.project.layout.behaviors = [
+      {
+        id: "zm_behavior",
+        name: "Hold",
+        kind: "hold-tap",
+        bindings: ["&mo", "&kp"],
+        tappingTermMs: 280,
+        quickTapMs: 90,
+        flavor: "tap-preferred",
+        requirePriorIdleMs: 100,
+        holdTriggerPositions: [0, 1],
+        holdTriggerOnRelease: true,
+        properties: { "hold-while-undecided": "" },
+        parameters: ["@{base}", "B"],
+      },
+    ];
+    s.project.layout.combos = [
+      {
+        id: "zm_combo",
+        name: "Shortcut",
+        positions: [0, 1],
+        binding: "&zm_macro A",
+        layerIds: ["base"],
+        timeoutMs: 70,
+        slowRelease: true,
+        requirePriorIdleMs: 150,
+      },
+    ];
+    state().initialize(s);
+    const saved = structuredClone(state().savedProject);
+    const original = structuredClone(state().project!);
+    for (const kind of ["macros", "behaviors", "combos"] as const) {
+      const source = original.layout[kind][0];
+      state().cloneResource(kind, source.id);
+      const copy = state().project!.layout[kind][1];
+      expect(copy.id).toMatch(/^zm_[a-z0-9_]+$/);
+      expect(copy.id).not.toBe(source.id);
+      expect(copy.name).toBe(`${source.name} (copy)`);
+      expect({ ...copy, id: source.id, name: source.name }).toEqual(source);
+    }
+    state().cloneResource("macros", "zm_macro");
+    expect(state().project!.layout.macros.map((m) => m.name)).toEqual([
+      "Sequence",
+      "Sequence (copy 2)",
+      "Sequence (copy)",
+    ]);
+    state().edit((p) => {
+      p.layout.macros[1].steps[0].binding = "&kp Z";
+      p.layout.macros[1].parameters![0] = "Z";
+      p.layout.behaviors[1].bindings[0] = "&kp";
+      p.layout.behaviors[1].properties!["hold-while-undecided"] = "/delete-property/";
+      p.layout.behaviors[1].holdTriggerPositions[0] = 1;
+      p.layout.combos[1].positions[0] = 1;
+      p.layout.combos[1].layerIds = [];
+    });
+    expect(state().project!.layout.macros[0]).toEqual(original.layout.macros[0]);
+    expect(state().project!.layout.behaviors[0]).toEqual(original.layout.behaviors[0]);
+    expect(state().project!.layout.combos[0]).toEqual(original.layout.combos[0]);
+    expect(state().savedProject).toEqual(saved);
+    expect(isDirty(state().project, state().savedProject)).toBe(true);
+    const ids = [
+      ...state().project!.layout.macros,
+      ...state().project!.layout.behaviors,
+      ...state().project!.layout.combos,
+    ].map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("does not duplicate global built-in overrides", () => {
+    state().edit((p) =>
+      p.layout.behaviors.push({
+        id: "zm_override",
+        name: "Sticky",
+        kind: "sticky-key",
+        target: "sk",
+        bindings: [],
+        tappingTermMs: 200,
+        quickTapMs: -1,
+        flavor: "balanced",
+        requirePriorIdleMs: -1,
+        holdTriggerPositions: [],
+        holdTriggerOnRelease: false,
+        properties: { "release-after-ms": "<800>" },
+      }),
+    );
+    const before = structuredClone(state().project);
+    state().cloneResource("behaviors", "zm_override");
+    expect(state().project).toEqual(before);
+    expect(state().error).toContain("unique");
+  });
+
+  it("renames native subnode labels and their local references without modifying comments or strings", () => {
+    state().edit((p) =>
+      p.layout.behaviors.push({
+        id: "zm_native",
+        name: "Native",
+        kind: "native",
+        compatible: "zmk,behavior-key-press",
+        parameterCount: 1,
+        bindings: [],
+        tappingTermMs: 200,
+        quickTapMs: -1,
+        flavor: "balanced",
+        requirePriorIdleMs: -1,
+        holdTriggerPositions: [],
+        holdTriggerOnRelease: false,
+        children:
+          'alias: local: child { links = <&alias &local &external>; label = "local: child { &local"; }; // untouched: child {\n',
+        properties: { links: "<&alias &local &external>" },
+      }),
+    );
+    const before = structuredClone(state().project!.layout.behaviors[0]);
+    state().cloneResource("behaviors", "zm_native");
+    const copy = state().project!.layout.behaviors[1];
+    expect(copy.children).toContain(
+      `${copy.id}_alias: ${copy.id}_local: child { links = <&${copy.id}_alias &${copy.id}_local &external>`,
+    );
+    expect(copy.children).toContain('label = "local: child { &local"');
+    expect(copy.children).toContain("// untouched: child {");
+    expect(copy.properties!.links).toBe(`<&${copy.id}_alias &${copy.id}_local &external>`);
+    expect(state().project!.layout.behaviors[0]).toEqual(before);
+  });
+});
+
+describe("pending keymap imports", () => {
+  it("restores the previous project, unsaved edits and editor baseline after discarding imports", () => {
+    state().edit((p) => {
+      p.layout.layers[0].name = "Desktop draft";
+    });
+    state().addLayer();
+    const previous = structuredClone({
+      project: state().project,
+      plugin: state().plugin,
+      savedProject: state().savedProject,
+      initialProject: state().initialProject,
+      activeLayerId: state().activeLayerId,
+    });
+    const imported = fixture();
+    imported.project.layout.layers[0].name = "First import";
+    state().importKeymap(imported);
+    expect(state().project!.layout.layers[0].name).toBe("First import");
+    expect(state().savedProject).toEqual(previous.savedProject);
+    state().edit((p) => {
+      p.layout.layers[0].keys[0].code = "&kp Z";
+    });
+    const next = fixture();
+    next.project.layout.layers[0].name = "Second import";
+    state().importKeymap(next);
+    state().undoChanges();
+    expect(state().project).toEqual(previous.project);
+    expect(state().plugin).toEqual(previous.plugin);
+    expect(state().savedProject).toEqual(previous.savedProject);
+    expect(state().initialProject).toEqual(previous.initialProject);
+    expect(state().activeLayerId).toBe(previous.activeLayerId);
+    expect(state().importBaseline).toBeNull();
+    expect(isDirty(state().project, state().savedProject)).toBe(true);
+    expect(imported.project.layout.layers[0].keys[0].code).toBe("&kp A");
+  });
+
+  it("clears import recovery after saving while keeping newer edits made during the save", () => {
+    const imported = fixture();
+    imported.project.layout.layers[0].name = "Imported";
+    state().importKeymap(imported);
+    const saved = structuredClone(state().project!);
+    state().edit((p) => {
+      p.layout.layers[0].name = "Newer edit";
+    });
+    state().markSaved({ ...saved, revision: "new" });
+    expect(state().importBaseline).toBeNull();
+    expect(state().project!.layout.layers[0].name).toBe("Newer edit");
+    state().undoChanges();
+    expect(state().project!.layout.layers[0].name).toBe("Imported");
+  });
+
+  it("treats a complete saved import as a new baseline", () => {
+    state().importKeymap(fixture());
+    const complete = fixture();
+    complete.project.layout.layers[0].name = "Complete import";
+    state().initialize(complete);
+    expect(state().importBaseline).toBeNull();
+    expect(isDirty(state().project, state().savedProject)).toBe(false);
+  });
+});

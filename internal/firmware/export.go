@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"z-mapflow/internal/keymapmeta"
+	"z-mapflow/internal/models"
 	"z-mapflow/internal/storage"
 )
 
@@ -13,8 +15,8 @@ import (
 // A portrait build needs its custom screen sources as well as build.yaml.
 // The existing West manifest stays user-owned; plugin dependencies are documented.
 // The selected path supplies the stem, including when the user renames the file.
-func KeymapBundle(path string, files []SourceFile) map[string][]byte {
-	result := map[string][]byte{path: []byte(files[0].Content)}
+func KeymapBundle(path string, files []SourceFile, p models.Project) map[string][]byte {
+	result := map[string][]byte{path: []byte(keymapmeta.Annotation(p) + files[0].Content)}
 	stem := strings.TrimSuffix(path, filepath.Ext(path))
 	for _, f := range files[1:] {
 		if f.Name == files[1].Name {

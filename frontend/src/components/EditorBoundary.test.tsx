@@ -16,7 +16,7 @@ it("shows recovery actions instead of an empty window after a rendering error", 
       </EditorBoundary>,
     );
     expect(screen.getByRole("alert")).toHaveTextContent("Could not display the editor");
-    expect(screen.getByRole("button", { name: "Export current changes (JSON)" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export complete settings (.zip)" })).toBeVisible();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Reopen editor" }));
     expect(screen.getByText("Editor recuperado")).toBeVisible();

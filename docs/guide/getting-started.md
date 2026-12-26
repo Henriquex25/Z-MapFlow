@@ -1,7 +1,7 @@
 # Getting started
 
 1. Select your keyboard and the controller variant matching your hardware.
-2. Start from the default layout or use **Import project** to open a Z-MapFlow JSON project or `.keymap`.
+2. Start from the default layout or use **Import** in the sidebar to open a `.keymap` or a complete settings `.zip`.
 3. Select a layer on the left. Click an action in the palette and then a key, or drag the action onto the layout.
 4. Click a key without a selected palette action to edit its parameters. **Escape** cancels palette selection.
 5. Choose **Save** to persist the project locally.
@@ -12,7 +12,7 @@ See [Supported keyboards](./keyboards) for exact controllers, optional encoders/
 
 The bottom palette contains keys, modifiers, tap/hold, layers, Bluetooth, mouse, resources and language aliases. Searching expands a collapsed palette. Drag the divider to share space between the layout and palette; Home or double-click restores the automatic split.
 
-Main actions are in the right sidebar with tooltips. Layers are on the left of the keyboard, with scrolling when needed. The app version appears discreetly in the header.
+Main actions are in the right sidebar with tooltips. The keyboard picker uses the app's searchable dropdown with consistent spacing and theme across Windows and Linux. Typing filters the list; only selecting an option switches keyboards. Layers are on the left of the keyboard, with scrolling when needed. The app version appears discreetly in the header.
 
 The Keys palette expands across the available window width while preserving minimum key widths. On narrower windows, scroll horizontally to reach the remaining keys. Select **Keyboard language** in the palette to access ABNT2 or an imported language; see [keyboard languages](./configuration#choose-the-keyboard-language).
 
@@ -29,10 +29,10 @@ Behavior cards start collapsed. Their name, type, assignment and delete controls
 - **Save** persists the current project without building.
 - **Build** uses the last saved revision.
 - **Save and build** saves and builds that exact revision.
-- **Export project** creates an editable JSON project.
-- **Export keymap** writes ZMK files and required companion files.
+- **Export** opens a dialog: choose **ZMK keymap (.keymap)** or **Complete settings (.zip)**, which includes layout, firmware and application preferences.
+- **Export → ZMK keymap (.keymap)** writes ZMK files and required companion files.
 
-**Discard** restores the last saved state, or the initial imported state before the first save.
+A small amber dot next to the keyboard selector indicates unsaved changes. Its tooltip explains the state and points to **Save** in the sidebar. Keymap import confirmation also reminds you to save. Before saving an imported keymap, **Discard** restores the project open before the import; otherwise it restores the last saved state, or the initial project before its first save.
 
 ## Language
 

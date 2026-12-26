@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"z-mapflow/internal/devices"
+	"z-mapflow/internal/keymapmeta"
 	"z-mapflow/internal/models"
 	"z-mapflow/internal/project"
 )
@@ -114,6 +115,20 @@ func read(source string, p models.Project, registry *devices.Registry) (models.P
 		extras = append(extras, &node{name: "/", props: map[string][]string{}, children: []*node{{name: "keymap", props: map[string][]string{}, children: reservedLayers}}})
 	}
 	keymap.children = activeLayers
+	previousNames := keymapmeta.ForProject(p)
+	exportedNames := keymapmeta.Read(source)
+	resourceName := func(n *node, exported, previous map[string]string) string {
+		if n.text("display-name") != "" || n.text("label") != "" {
+			return n.title()
+		}
+		if name := exported[n.name]; strings.TrimSpace(name) != "" {
+			return name
+		}
+		if name := previous[n.name]; strings.TrimSpace(name) != "" {
+			return name
+		}
+		return n.title()
+	}
 	p.Layout = models.KeyboardLayout{Name: plugin.Name, Layers: []models.LayerData{}, Macros: []models.Macro{}, Combos: []models.Combo{}, Behaviors: []models.Behavior{}, ConditionalLayers: []models.ConditionalLayer{}}
 	for i, n := range keymap.children {
 		if err = n.allowed("bindings", "sensor-bindings", "status"); err != nil {
@@ -148,6 +163,14 @@ func read(source string, p models.Project, registry *devices.Registry) (models.P
 	for _, n := range resources {
 		used[n.label] = true
 	}
+	// Combos and conditional layers share the project's resource ID namespace
+	// with behaviors/macros. Reserve their names before allocating any IDs,
+	// including IDs for built-in overrides and input processors.
+	for _, nodes := range [][]*node{combos, conditionals} {
+		for _, n := range nodes {
+			used[n.name] = true
+		}
+	}
 	next := 0
 	allocate := func() string {
 		for {
@@ -159,6 +182,14 @@ func read(source string, p models.Project, registry *devices.Registry) (models.P
 			}
 		}
 	}
+	claimed := map[string]bool{}
+	claim := func(id string) string {
+		if !project.IDPattern.MatchString(id) || !strings.HasPrefix(id, "zm_") || strings.HasPrefix(id, "zm_sensor_") || claimed[id] {
+			id = allocate()
+		}
+		claimed[id] = true
+		return id
+	}
 	for _, n := range resources {
 		if n.label == "" || labels[n.label] {
 			return p, fmt.Errorf("label ausente ou duplicado: %s", n.name)
@@ -168,10 +199,7 @@ func read(source string, p models.Project, registry *devices.Registry) (models.P
 			sensorNodes[n.label] = n
 			continue
 		}
-		id := n.label
-		if !project.IDPattern.MatchString(id) || !strings.HasPrefix(id, "zm_") || strings.HasPrefix(id, "zm_sensor_") {
-			id = allocate()
-		}
+		id := claim(n.label)
 		aliases[n.label] = id
 	}
 	// Register every behavior before resolving parameter types or layer routes.
@@ -286,11 +314,8 @@ func read(source string, p models.Project, registry *devices.Registry) (models.P
 		if err = n.allowed("timeout-ms", "key-positions", "bindings", "layers", "slow-release", "require-prior-idle-ms"); err != nil {
 			return p, err
 		}
-		id := n.name
-		if !project.IDPattern.MatchString(id) || !strings.HasPrefix(id, "zm_") {
-			id = allocate()
-		}
-		c := models.Combo{ID: id, Name: n.title(), LayerIDs: []string{}}
+		id := claim(n.name)
+		c := models.Combo{ID: id, Name: resourceName(n, exportedNames.Combos, previousNames.Combos), LayerIDs: []string{}}
 		c.Positions, err = n.numbers("key-positions")
 		if err != nil {
 			return p, err
@@ -332,11 +357,8 @@ func read(source string, p models.Project, registry *devices.Registry) (models.P
 		if err = n.allowed("if-layers", "then-layer"); err != nil {
 			return p, err
 		}
-		id := n.name
-		if !project.IDPattern.MatchString(id) || !strings.HasPrefix(id, "zm_") {
-			id = allocate()
-		}
-		c := models.ConditionalLayer{ID: id, Name: n.title(), IfLayerIDs: []string{}}
+		id := claim(n.name)
+		c := models.ConditionalLayer{ID: id, Name: resourceName(n, exportedNames.ConditionalLayers, previousNames.ConditionalLayers), IfLayerIDs: []string{}}
 		indices, e := n.numbers("if-layers")
 		if e != nil {
 			return p, e

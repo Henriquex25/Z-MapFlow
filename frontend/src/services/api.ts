@@ -8,6 +8,7 @@ import type {
   Plugin,
   FlashPlan,
   CompilationState,
+  SettingsImportResult,
 } from "../types/keyboard";
 import { BrowserOpenURL, EventsOn } from "../../wailsjs/runtime/runtime";
 export type FlashProgress = {
@@ -71,7 +72,10 @@ export const api = {
   importProject: (pluginId = "", variantId = ""): Promise<Session> =>
     native(() => go.ImportProject(pluginId, variantId)),
   importHeaders: () => native(() => go.ImportHeaders()),
-  exportProject: (p: Project) => native(() => go.ExportProject(model(p))),
+  exportSettings: (p: Project) =>
+    native(() => go.ExportSettings(model(p), useAppPreferences.getState().locale)),
+  importSettings: (p: Project): Promise<SettingsImportResult> =>
+    native(() => go.ImportSettings(model(p), useAppPreferences.getState().locale)),
   exportKeymap: (p: Project) => native(() => go.ExportKeymap(model(p))),
   exportFirmware: (id: string) => native(() => go.ExportFirmware(id)),
   volumes: go.FindBootloaders,

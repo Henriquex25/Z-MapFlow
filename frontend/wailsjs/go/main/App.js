@@ -38,8 +38,8 @@ export function ExportKeymap(arg1) {
   return window['go']['main']['App']['ExportKeymap'](arg1);
 }
 
-export function ExportProject(arg1) {
-  return window['go']['main']['App']['ExportProject'](arg1);
+export function ExportSettings(arg1, arg2) {
+  return window['go']['main']['App']['ExportSettings'](arg1, arg2);
 }
 
 export function FindBootloaders(arg1) {
@@ -100,6 +100,10 @@ export function ImportHeaders() {
 
 export function ImportProject(arg1, arg2) {
   return window['go']['main']['App']['ImportProject'](arg1, arg2);
+}
+
+export function ImportSettings(arg1, arg2) {
+  return window['go']['main']['App']['ImportSettings'](arg1, arg2);
 }
 
 export function InstallUpdate(arg1) {

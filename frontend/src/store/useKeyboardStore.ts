@@ -112,7 +112,17 @@ export function displayCode(code: string, p: Project | null) {
     return index < 0 ? "?" : String(index);
   });
 }
+type ImportBaseline = {
+  project: Project;
+  plugin: Plugin;
+  savedProject: Project | null;
+  initialProject: Project | null;
+  template: Project | null;
+  activeLayerId: string;
+};
 interface State {
+  importBaseline: ImportBaseline | null;
+  importKeymap: (session: Session) => void;
   project: Project | null;
   savedProject: Project | null;
   initialProject: Project | null;
@@ -137,6 +147,7 @@ interface State {
   clearLayer: (index: number) => void;
   reorderLayers: (start: number, end: number) => void;
   removeResource: (kind: "macros" | "combos" | "behaviors", id: string) => void;
+  cloneResource: (kind: "macros" | "combos" | "behaviors", id: string) => void;
   dismissError: () => void;
 }
 function codes(p: Project): string[] {
@@ -161,6 +172,7 @@ function syncClick(layer: ILayer, index: number, code: string) {
   if (sensor) sensor.codeClick = code;
 }
 export const useKeyboardStore = create<State>((set, get) => ({
+  importBaseline: null,
   project: null,
   savedProject: null,
   initialProject: null,
@@ -189,6 +201,7 @@ export const useKeyboardStore = create<State>((set, get) => ({
   },
   initialize: (s) =>
     set({
+      importBaseline: null,
       draftErrors: {},
       project: canonical(s.project),
       savedProject: s.hasSaved ? canonical(s.project) : null,
@@ -199,10 +212,42 @@ export const useKeyboardStore = create<State>((set, get) => ({
       error: "",
       selectedAction: null,
     }),
+  importKeymap: (session) => {
+    const s = get();
+    if (!s.project || !s.plugin) {
+      s.initialize({ ...session, hasSaved: false });
+      return;
+    }
+    // Keep the state from before the first pending import, including edits that
+    // had not yet been saved. Imported data never replaces the disk snapshot.
+    const baseline =
+      s.importBaseline ??
+      clone({
+        project: s.project,
+        plugin: s.plugin,
+        savedProject: s.savedProject,
+        initialProject: s.initialProject,
+        template: s.template,
+        activeLayerId: s.activeLayerId,
+      });
+    set({
+      project: canonical(session.project),
+      plugin: clone(session.plugin),
+      savedProject: s.savedProject,
+      initialProject: s.initialProject,
+      template: null,
+      activeLayerId: session.project.layout.layers[0].id,
+      importBaseline: baseline,
+      draftErrors: {},
+      error: "",
+      selectedAction: null,
+    });
+  },
   // Updating the saved snapshot must not discard edits made while a save was in flight.
   markSaved: (p) =>
     set((s) => ({
       savedProject: canonical(p),
+      importBaseline: null,
       project: s.project ? { ...s.project, revision: p.revision, savedAt: p.savedAt } : clone(p),
     })),
   edit: (fn) => {
@@ -252,6 +297,16 @@ export const useKeyboardStore = create<State>((set, get) => ({
   },
   undoChanges: () => {
     const s = get();
+    if (s.importBaseline) {
+      set({
+        ...clone(s.importBaseline),
+        importBaseline: null,
+        draftErrors: {},
+        error: "",
+        selectedAction: null,
+      });
+      return;
+    }
     const baseline = s.savedProject ?? s.initialProject;
     if (!baseline) return;
     const restored = clone(baseline);
@@ -352,6 +407,67 @@ export const useKeyboardStore = create<State>((set, get) => ({
       const [l] = p.layout.layers.splice(start, 1);
       p.layout.layers.splice(end, 0, l);
     }),
+  cloneResource: (kind, id) => {
+    const current = get().project;
+    if (!current) return;
+    const source = current.layout[kind].find((resource) => resource.id === id);
+    if (!source) return;
+    // A target is a global override, not an independently assignable definition.
+    if ("target" in source && source.target) {
+      set({
+        error: tr(
+          "Built-in customizations are unique. Create a new behavior definition to use a separate configuration.",
+        ),
+      });
+      return;
+    }
+    const p = clone(current);
+    const resources = [...p.layout.macros, ...p.layout.combos, ...p.layout.behaviors];
+    const ids = new Set(
+      [
+        ...resources,
+        ...(p.layout.conditionalLayers ?? []),
+        ...(p.layout.inputProcessors ?? []),
+      ].map((resource) => resource.id),
+    );
+    const names = new Set(resources.map((resource) => resource.name));
+    const copy = clone(source);
+    do {
+      copy.id = uid();
+    } while (ids.has(copy.id));
+    copy.name = tr("{0} (copy)", source.name);
+    for (let index = 2; names.has(copy.name); index++) {
+      copy.name = tr("{0} (copy {1})", source.name, index);
+    }
+    // Native subnode labels are global in devicetree, even inside a behavior.
+    if ("children" in copy && copy.children) {
+      const labels = new Map<string, string>();
+      const tokens =
+        /"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\/|\b([a-zA-Z_][a-zA-Z0-9_]*)\s*:(?=\s*(?:[a-zA-Z_][a-zA-Z0-9_]*\s*:\s*)*[a-zA-Z0-9_,.@+\-]+\s*\{)|&([a-zA-Z_][a-zA-Z0-9_]*)/g;
+      for (const match of copy.children.matchAll(tokens)) {
+        if (match[1]) labels.set(match[1], `${copy.id}_${match[1]}`);
+      }
+      const rename = (value: string) =>
+        value.replace(tokens, (token, label: string | undefined, reference: string | undefined) => {
+          if (label && labels.has(label)) return token.replace(label, labels.get(label)!);
+          if (reference && labels.has(reference)) return `&${labels.get(reference)}`;
+          return token;
+        });
+      copy.children = rename(copy.children);
+      copy.bindings = copy.bindings.map(rename);
+      copy.properties = Object.fromEntries(
+        Object.entries(copy.properties ?? {}).map(([key, value]) => [key, rename(value)]),
+      );
+      if (copy.parameters) copy.parameters = copy.parameters.map(rename);
+    }
+    const index = p.layout[kind].findIndex((resource) => resource.id === id);
+    if (kind === "macros")
+      p.layout.macros.splice(index + 1, 0, copy as Project["layout"]["macros"][number]);
+    else if (kind === "combos")
+      p.layout.combos.splice(index + 1, 0, copy as Project["layout"]["combos"][number]);
+    else p.layout.behaviors.splice(index + 1, 0, copy as Project["layout"]["behaviors"][number]);
+    set({ project: p, error: "" });
+  },
   removeResource: (kind, id) => {
     const s = get();
     if (!s.project) return;

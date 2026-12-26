@@ -1,4 +1,4 @@
-import type { models, firmware, flash, compilation } from "../../wailsjs/go/models";
+import type { models, firmware, flash, compilation, main } from "../../wailsjs/go/models";
 // Keep frontend data contracts derived from the generated Go models.
 type Data<T> = T extends (...args: never[]) => unknown
   ? never
@@ -16,6 +16,7 @@ export type IKeyboardLayout = Data<models.KeyboardLayout>;
 export type Project = Data<models.Project>;
 export type Plugin = Data<models.Plugin>;
 export type Session = Data<models.Session>;
+export type SettingsImportResult = Data<main.SettingsImportResult>;
 export type Macro = Data<models.Macro>;
 export type Combo = Data<models.Combo>;
 export type Behavior = Data<models.Behavior>;

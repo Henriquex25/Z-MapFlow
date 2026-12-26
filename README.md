@@ -113,7 +113,7 @@ Read the **[step-by-step plugin guide](https://henriquex25.github.io/Z-MapFlow/p
 - Assign and swap keys and encoder actions using clicks or drag and drop.
 - Create and reorder layers, macros, combos, hold-taps, tap-dances and other behaviors.
 - Validate action names, parameter counts and types before assignments; invalid drafts preserve the last valid value.
-- Import/export JSON projects and ZMK `.keymap` configurations, including supported `.conf`, local `.h` headers and `build.yaml` settings.
+- Unified sidebar import/export for ZMK `.keymap` configurations (with supported `.conf`, local `.h` headers and `build.yaml`) or a complete settings ZIP containing the keyboard project and application preferences.
 - Configure Kconfig flags, target snippets, CMake arguments, pointing features, lighting and Studio USB presets.
 - Choose the keyboard language in the palette, use included ABNT2 characters, or add another language through **Languages → Find languages → Add language (.h)**.
 - Build immutable saved revisions in Docker, inspect logs and recover artifacts from build history.

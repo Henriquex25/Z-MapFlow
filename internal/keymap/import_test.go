@@ -250,7 +250,7 @@ func TestImportExternalProject(t *testing.T) {
 	}
 	dir := t.TempDir()
 	dest := filepath.Join(dir, "sofle.keymap")
-	if e = firmware.WriteKeymapBundle(dest, firmware.KeymapBundle(dest, files), false); e != nil {
+	if e = firmware.WriteKeymapBundle(dest, firmware.KeymapBundle(dest, files, imported), false); e != nil {
 		t.Fatal(e)
 	}
 	again, e := keymap.ImportFile(dest, p, r)
@@ -295,5 +295,130 @@ func TestNativeBehaviorWithoutBindingsSerializesAnArray(t *testing.T) {
 	}
 	if strings.Contains(string(data), `"bindings":null`) {
 		t.Fatal("native behavior emitted null bindings to the frontend")
+	}
+}
+
+func TestImportReservesIDsAcrossAllResourceKinds(t *testing.T) {
+	r, p := setup(t)
+	var macros strings.Builder
+	// Reproduce zm_import_20: allocations for external labels formerly consumed
+	// the name of an already exported combo before combos were processed.
+	for i := 0; i < 21; i++ {
+		fmt.Fprintf(&macros, `m_%d: macro_%d { compatible="zmk,behavior-macro"; #binding-cells=<0>; bindings=<&kp A>; };`, i, i)
+	}
+	source := `/ { macros { ` + macros.String() + ` };
+ combos { compatible="zmk,combos";
+ zm_import_20 {key-positions=<0 1>; bindings=<&m_20>;};
+ };
+ conditional_layers {compatible="zmk,conditional-layers";
+ zm_import_21 {if-layers=<0 1>; then-layer=<2>;};
+ };
+ keymap {compatible="zmk,keymap";` + layer("base", "&m_20") + layer("nav") + layer("symbols") + `};};
+ &sk {release-after-ms=<800>;};`
+	imported, err := keymap.Import(source, p, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if imported.Layout.Combos[0].ID != "zm_import_20" || imported.Layout.ConditionalLayers[0].ID != "zm_import_21" {
+		t.Fatal("exported identities changed")
+	}
+	if imported.Layout.Combos[0].Binding != "&"+imported.Layout.Macros[20].ID {
+		t.Fatal("macro reference changed")
+	}
+	files, err := firmware.Generate(imported, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := keymap.Import(files[0].Content, p, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Layout.Combos[0].ID != imported.Layout.Combos[0].ID || again.Layout.Macros[20].ID != imported.Layout.Macros[20].ID {
+		t.Fatal("identities changed on round trip")
+	}
+}
+
+func TestImportDisambiguatesNamesFromIndependentDevicetreePaths(t *testing.T) {
+	r, p := setup(t)
+	source := `/ {
+ macros {zm_shared: macro {compatible="zmk,behavior-macro"; #binding-cells=<0>; bindings=<&kp A>;};};
+ combos {compatible="zmk,combos";zm_shared {key-positions=<0 1>;bindings=<&zm_shared>;};};
+ conditional_layers {compatible="zmk,conditional-layers";zm_shared {if-layers=<0 1>;then-layer=<2>;};};
+ keymap {compatible="zmk,keymap";` + layer("base", "&zm_shared") + layer("nav") + layer("symbols") + `};};`
+	imported, err := keymap.Import(source, p, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if imported.Layout.Macros[0].ID != "zm_shared" || imported.Layout.Combos[0].Binding != "&zm_shared" {
+		t.Fatal("behavior label/reference was renamed")
+	}
+	if err = project.Validate(imported, r); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestExportedKeymapKeepsComboNamesOnAnotherComputer(t *testing.T) {
+	r, p := setup(t)
+	p.Layout.Combos = []models.Combo{
+		{ID: "zm_import_20", Name: "dongle_bootloader", Positions: []int{0, 1}, Binding: "&bootloader", TimeoutMs: 50, LayerIDs: []string{}},
+		{ID: "zm_867e0d259301405a9749e784c875d284", Name: "combo_studio_unlock", Positions: []int{2, 3}, Binding: "&kp F1", TimeoutMs: 75, LayerIDs: []string{}},
+	}
+	files, err := firmware.Generate(p, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(t.TempDir(), "sofle.keymap")
+	bundle := firmware.KeymapBundle(dest, files, p)
+	if err = firmware.WriteKeymapBundle(dest, bundle, false); err != nil {
+		t.Fatal(err)
+	}
+	_, fresh := setup(t)
+	imported, err := keymap.ImportFile(dest, fresh, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, original := range p.Layout.Combos {
+		combo := imported.Layout.Combos[i]
+		if combo.ID != original.ID || combo.Name != original.Name || combo.Binding != original.Binding || combo.TimeoutMs != original.TimeoutMs {
+			t.Fatalf("combo changed: %+v", combo)
+		}
+	}
+	if strings.Contains(files[0].Content, "z-mapflow-resource-names") {
+		t.Fatal("editor metadata changed compilation sources")
+	}
+	// Explicit names in an edited file take precedence over export metadata.
+	source := strings.Replace(string(bundle[dest]), "zm_import_20 {", `zm_import_20 { display-name = "New name from edited keymap";`, 1)
+	edited, err := keymap.Import(source, p, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if edited.Layout.Combos[0].Name != "New name from edited keymap" {
+		t.Fatal("explicit name ignored")
+	}
+}
+
+func TestLegacyKeymapReusesLocalNamesWithoutPreservingOldSettings(t *testing.T) {
+	r, p := setup(t)
+	p.Layout.Combos = []models.Combo{{ID: "zm_import_20", Name: "dongle_bootloader", Positions: []int{0, 1}, Binding: "&bootloader", TimeoutMs: 50, LayerIDs: []string{}}}
+	files, err := firmware.Generate(p, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := strings.Replace(files[0].Content, "timeout-ms = <50>", "timeout-ms = <230>", 1)
+	imported, err := keymap.Import(source, p, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if imported.Layout.Combos[0].Name != "dongle_bootloader" || imported.Layout.Combos[0].TimeoutMs != 230 {
+		t.Fatal("local name or file settings lost", imported.Layout.Combos[0])
+	}
+	// Native source node names remain useful names even without metadata.
+	external := `/ { combos {compatible="zmk,combos"; dongle_bootloader {key-positions=<0 1>; bindings=<&bootloader>;};};keymap {compatible="zmk,keymap";` + layer("base") + `};};`
+	imported, err = keymap.Import(external, p, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if imported.Layout.Combos[0].Name != "dongle_bootloader" || imported.Layout.Combos[0].ID == "dongle_bootloader" {
+		t.Fatal("human name replaced by allocated ID")
 	}
 }
