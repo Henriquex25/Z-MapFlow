@@ -79,6 +79,24 @@ function mount(code = "&kp A", context: "binding" | "child" | "macro" = "binding
 }
 const palette = () => within(screen.getByRole("region", { name: "Action palette" }));
 const value = () => useKeyboardStore.getState().project!.layout.layers[0].keys[0].code;
+it("shows the current macro name in the binding editor while preserving its internal code", () => {
+  const code = "&zm_e279ce0641b54a";
+  useKeyboardStore.getState().edit((p) => {
+    p.layout.macros[0].id = code.slice(1);
+    p.layout.macros[0].name = "Buscar abas browser";
+  });
+  const { container } = mount(code);
+  const keyLabel = () => container.querySelector(".binding-drop .keycap-label");
+  expect(keyLabel()).toHaveTextContent("Buscar abas browser");
+  expect(screen.getByRole("textbox", { name: "ZMK binding: Test action" })).toHaveValue(code);
+  act(() => {
+    useKeyboardStore.getState().edit((p) => {
+      p.layout.macros[0].name = "Buscar abas abertas";
+    });
+  });
+  expect(keyLabel()).toHaveTextContent("Buscar abas abertas");
+  expect(value()).toBe(code);
+});
 it("opens a collapsed palette from a key slot, filters tabs, and fills only that argument on click", () => {
   usePalettePicker.setState({ collapsed: true });
   mount("&mt LCTRL A");
