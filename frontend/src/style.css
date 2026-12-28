@@ -982,6 +982,7 @@ select:disabled {
   display: none;
 }
 .palette-keyboard {
+  --palette-key-height: clamp(26px, 4vh, 34px);
   display: flex;
   width: 100%;
 }
@@ -995,6 +996,22 @@ select:disabled {
   display: flex;
   gap: 4px;
   width: 100%;
+}
+.palette-numpad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(42px, 1fr));
+  grid-template-rows: repeat(6, var(--palette-key-height));
+}
+.palette-numpad .palette-keyboard-row {
+  display: contents;
+}
+.palette-numpad .palette-key-slot {
+  height: auto;
+  min-width: 0;
+}
+.palette-numpad-enter .keycap-content {
+  flex-direction: column;
+  gap: 3px;
 }
 .palette-language-select {
   display: flex;
@@ -1031,7 +1048,7 @@ select:disabled {
   flex-shrink: 0;
 }
 .palette-key-slot {
-  height: clamp(26px, 4vh, 34px);
+  height: var(--palette-key-height);
   flex-shrink: 0;
 }
 .palette-keyboard .keycap {
@@ -1851,8 +1868,8 @@ select:disabled {
   .workspace-content {
     --palette-height: 222px;
   }
-  .palette-key-slot {
-    height: 26px;
+  .palette-keyboard {
+    --palette-key-height: 26px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
