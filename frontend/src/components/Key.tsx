@@ -24,7 +24,7 @@ export function Key({ action, className = "", compact = false }: KeyProps) {
   const custom = presentation.name;
   const visuals: KeyVisuals | null =
     !compact && custom
-      ? { main: readableName(action.label || custom), description: custom }
+      ? { main: readableName(custom), description: custom }
       : character
         ? { main: character, description: character }
         : presentation.visuals;
