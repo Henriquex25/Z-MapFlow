@@ -757,3 +757,8 @@ Ao alterar o código:
 - Publish only source/documentation/tests/generated bindings on a focused feature branch and PR targeting current main. Preserve the pre-existing untracked build/exports/z-mapflow-theme.css; exclude preview executables, caches and personal settings. Do not create a release/tag or merge without an explicit instruction.
 
 - Final local release checks: 288 frontend tests, full Go race suite/vet, 67 Python packaging/release tests, frontend formatting, regenerated Wails bindings and documentation build passed. Linux production preview reports 0.6.0; Windows cross-build was verified as x64 GUI PE with 0.6.0 metadata. The author previously verified complete import/native compilation and the final picker appearance on Windows. No physical flash was performed for this release preparation.
+
+## Numpad palette geometry — 2026-12-27
+
+- The author requested a vertical keypad Enter. The numpad cluster uses a four-column grid: Enter and Plus span two rows, Zero spans two columns, and Dot stays below Three. Other keyboard clusters retain their existing rows; palette binding codes and draggable components are unchanged. Work is isolated in fix/numpad-enter-height; VERSION is unchanged.
+- Validation: all 12 ActionTray/ContextualPalette tests, TypeScript/Vite build, changed-file formatting and whitespace checks passed. An isolated headless Chrome fixture using the compiled app CSS verified row/column alignment, double-height Enter/Plus and double-width Zero at 1280x900 and 800x600. No personal settings or physical devices were accessed.

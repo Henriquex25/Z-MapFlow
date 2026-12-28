@@ -131,17 +131,22 @@ const numpadCluster = [
   ["&kp KP_N7", "&kp KP_N8", "&kp KP_N9", "&kp KP_PLUS"],
   ["&kp KP_N4", "&kp KP_N5", "&kp KP_N6", "&blank"],
   ["&kp KP_N1", "&kp KP_N2", "&kp KP_N3", "&kp KP_ENTER"],
-  ["&kp KP_N0", "&kp KP_DOT", "&blank"],
+  ["&kp KP_N0", "&blank", "&kp KP_DOT", "&blank"],
 ];
 
 const clusterGap = 18;
 const keyboardClusters = [mainCluster, navCluster, numpadCluster].map((rows) => ({
   rows,
-  minWidth: Math.max(
-    ...rows.map(
-      (row) => row.reduce((sum, code) => sum + getPaletteKeyWidth(code), 0) + (row.length - 1) * 4,
-    ),
-  ),
+  numpad: rows === numpadCluster,
+  minWidth:
+    rows === numpadCluster
+      ? 4 * 42 + 3 * 4
+      : Math.max(
+          ...rows.map(
+            (row) =>
+              row.reduce((sum, code) => sum + getPaletteKeyWidth(code), 0) + (row.length - 1) * 4,
+          ),
+        ),
 }));
 const keyboardMinWidth =
   keyboardClusters.reduce((sum, cluster) => sum + cluster.minWidth, 0) +
@@ -430,7 +435,7 @@ export const ActionTray = memo(function ActionTray({
             {keyboardClusters.map((cluster, i) => (
               <div
                 key={i}
-                className="palette-keyboard-cluster"
+                className={`palette-keyboard-cluster ${cluster.numpad ? "palette-numpad" : ""}`}
                 style={{
                   minWidth: cluster.minWidth,
                   flexBasis: cluster.minWidth,
@@ -440,7 +445,8 @@ export const ActionTray = memo(function ActionTray({
                 {cluster.rows.map((row, r) => (
                   <div key={r} className="palette-keyboard-row">
                     {row.map((code, c) =>
-                      code === "&none" || code === "&blank" ? (
+                      cluster.numpad && code === "&blank" ? null : code === "&none" ||
+                        code === "&blank" ? (
                         <div
                           key={c}
                           className="palette-key-slot"
@@ -453,12 +459,19 @@ export const ActionTray = memo(function ActionTray({
                       ) : (
                         <div
                           key={c}
-                          className="palette-key-slot"
-                          style={{
-                            minWidth: getPaletteKeyWidth(code),
-                            flexBasis: getPaletteKeyWidth(code),
-                            flexGrow: getPaletteKeyWidth(code),
-                          }}
+                          className={`palette-key-slot ${cluster.numpad && code === "&kp KP_ENTER" ? "palette-numpad-enter" : ""}`}
+                          style={
+                            cluster.numpad
+                              ? {
+                                  gridColumn: `${c + 1} / span ${code === "&kp KP_N0" ? 2 : 1}`,
+                                  gridRow: `${r + 1} / span ${code === "&kp KP_ENTER" || code === "&kp KP_PLUS" ? 2 : 1}`,
+                                }
+                              : {
+                                  minWidth: getPaletteKeyWidth(code),
+                                  flexBasis: getPaletteKeyWidth(code),
+                                  flexGrow: getPaletteKeyWidth(code),
+                                }
+                          }
                         >
                           <DraggableKey
                             palette
