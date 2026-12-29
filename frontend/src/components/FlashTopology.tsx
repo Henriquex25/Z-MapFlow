@@ -78,7 +78,9 @@ export function FlashTopology({
             <strong>
               {tr(
                 sequential
-                  ? "The architecture changed. Pairing reset is needed on every device."
+                  ? plan.from && plan.from !== plan.to
+                    ? "The architecture changed. Pairing reset is needed on every device."
+                    : "Pairing reset is needed for this installation."
                   : "Pairing reset is required before keyboard firmware.",
               )}
             </strong>
