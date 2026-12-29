@@ -10,6 +10,8 @@ import {compilation} from '../models';
 import {diagnostics} from '../models';
 import {main} from '../models';
 
+export function AcknowledgeBootloaderReturn(arg1:string,arg2:string):Promise<flash.FlashPlan>;
+
 export function AcknowledgeFlash(arg1:string,arg2:string):Promise<flash.FlashPlan>;
 
 export function CancelBuild():Promise<void>;

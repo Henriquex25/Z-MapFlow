@@ -92,6 +92,8 @@ export const api = {
   setResetController: (buildId: string, deviceId: string, controller: string): Promise<FlashPlan> =>
     go.SetResetController(buildId, deviceId, controller),
   reportExternalFlash: (buildId: string): Promise<FlashPlan> => go.ReportExternalFlash(buildId),
+  acknowledgeBootloaderReturn: (buildId: string, receiptId: string): Promise<FlashPlan> =>
+    go.AcknowledgeBootloaderReturn(buildId, receiptId),
   acknowledgeFlash: (buildId: string, receiptId: string): Promise<FlashPlan> =>
     go.AcknowledgeFlash(buildId, receiptId),
   onFlashProgress: (callback: (progress: FlashProgress) => void) =>

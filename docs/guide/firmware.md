@@ -30,11 +30,27 @@ Choose **Flash firmware** to open the step-by-step wizard. The progress bar show
 For Sofle profiles, the app checks the installed topology and explains when pairing cleanup is needed. New builds offer a single per-device process: **bootloader → reset firmware → automatic bootloader return → matching final firmware**. You may explicitly skip cleanup after acknowledging the pairing warning. Progress is retained separately for each device. Older builds retain the previous two-stage guide; rebuild for automatic return. See the [migration and resume guide](./dongle#required-migration-steps-and-resuming). Ordinary keymap updates keep pairings.
 
 Each screen shows only the controls for its current step. Advancing requires a selected half or drive, as appropriate. Nothing is sent until you explicitly choose **Send firmware** on the review screen.
-The app selects the artifact associated with the target. A completed copy confirms transfer, but you must verify the firmware’s behavior on the keyboard. Bootloader entry is manual.
+The app selects the artifact associated with the target. A completed copy confirms transfer, but you must verify the firmware’s behavior on the keyboard. Initial bootloader entry is manual; a compatible reset image returns automatically.
 
 ![Z-MapFlow flash wizard reviewing the left half, bootloader drive and matching UF2 firmware before sending](/images/z-mapflow-flash-wizard.png)
 
 *Example of step 3: review the target, firmware and build revision before choosing Send firmware.*
+
+## Choose the complete operation
+
+**Update firmware** installs your changes while keeping pairings. **Clear pairing and install firmware** guides the complete process for one device at a time:
+
+1. Enter the bootloader manually and select that device.
+2. Review and choose **Flash reset**.
+3. Wait for **Automatic bootloader return detected**. The final firmware has not been sent yet.
+4. Review and choose **Flash final firmware**.
+5. Observe the restart and choose **Controller restarted — finish device**. The guide returns to selection and marks that device complete.
+
+Each card records cleanup, automatic bootloader return and final firmware separately. A manual restart acknowledgement never becomes an automatic-detection record. Old completed transfers remain visible; their unrecorded USB return stays **Not recorded**. These records do not independently verify settings erasure or keyboard operation.
+
+An older firmware build shows an explicit rebuild notice. Recompile once to add automatic bootloader return to the reset image. If you already compiled with that feature, installing a newer app preview does not require recompiling the same firmware.
+
+![Operation choices and separate history for each device, with simulated data](/images/z-mapflow-flash-operations.png)
 
 ## Correct an accidental setup choice
 

@@ -621,11 +621,11 @@ func TestSequentialMigrationFinishesEachDeviceAndPreservesProgress(t *testing.T)
 		if _, err := s.Acknowledge(ctx, token); err != nil {
 			t.Fatal(err)
 		}
-		transfer(t, s, ctx, id, false, false, "sent")
+		transfer(t, s, ctx, id, false, true, "sent")
 		s = &TopologyStore{Root: s.Root}
 		p := mustPlan(t, s, ctx)
 		for _, done := range []string{"dongle", "left", "right"}[:i+1] {
-			if p.FirmwareDone[done] != "sent" {
+			if p.FirmwareDone[done] != "confirmed" {
 				t.Fatal("next reset lost completed firmware", p)
 			}
 		}
@@ -647,7 +647,7 @@ func TestSequentialSkipIsDistinctAndRetiredCleanupCanFinishLast(t *testing.T) {
 		if err != nil || p.ResetDone[id] != "skipped" {
 			t.Fatal("explicit active-device skip failed", p, err)
 		}
-		transfer(t, s, ctx, id, false, false, "sent")
+		transfer(t, s, ctx, id, false, true, "sent")
 	}
 	if !mustPlan(t, s, ctx).Required {
 		t.Fatal("retired cleanup silently bypassed")
@@ -660,5 +660,90 @@ func TestSequentialSkipIsDistinctAndRetiredCleanupCanFinishLast(t *testing.T) {
 	}
 	if _, err := s.Begin(ctx, "dongle", false); err == nil {
 		t.Fatal("retired device received final firmware")
+	}
+}
+
+func TestObservedBootloaderReturnIsSeparateFromManualAcknowledgement(t *testing.T) {
+	s := &TopologyStore{Root: t.TempDir()}
+	ctx := setupFor("nice_nano_v2_dongle", "observed")
+	ctx.Sequential = true
+	if _, err := s.Declare(ctx, "nice_nano_v2"); err != nil {
+		t.Fatal(err)
+	}
+	token := transfer(t, s, ctx, "dongle", true, false, "sent")
+	p, err := s.AcknowledgeBootloaderReturn(ctx, token)
+	if err != nil || !p.BootloaderReturned["dongle"] || p.FirmwareDone["dongle"] != "" {
+		t.Fatal("USB return confused with final firmware", p, err)
+	}
+	s = &TopologyStore{Root: s.Root}
+	if !mustPlan(t, s, ctx).BootloaderReturned["dongle"] {
+		t.Fatal("USB return lost on reopen")
+	}
+	token = transfer(t, s, ctx, "dongle", false, false, "sent")
+	if _, err := s.AcknowledgeBootloaderReturn(ctx, token); err == nil {
+		t.Fatal("final firmware receipt accepted as reset USB return")
+	}
+	if _, err := s.Acknowledge(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	transfer(t, s, ctx, "left", true, true, "sent")
+	p = mustPlan(t, s, ctx)
+	if p.BootloaderReturned["left"] || !p.BootloaderReturned["dongle"] {
+		t.Fatal("manual acknowledgement invented observation or erased prior history", p)
+	}
+	transfer(t, s, ctx, "dongle", true, false, "sent")
+	if mustPlan(t, s, ctx).BootloaderReturned["dongle"] {
+		t.Fatal("old USB return reused for new reset")
+	}
+}
+
+func TestSequentialFinalTransferNeedsAcknowledgementBeforeNextDevice(t *testing.T) {
+	s := &TopologyStore{Root: t.TempDir()}
+	ctx := setupFor("nice_nano_v2_dongle", "pending-final")
+	ctx.Sequential = true
+	if _, err := s.Declare(ctx, "nice_nano_v2"); err != nil {
+		t.Fatal(err)
+	}
+	token := transfer(t, s, ctx, "dongle", true, false, "sent")
+	if _, err := s.AcknowledgeBootloaderReturn(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Begin(ctx, "left", true); err == nil {
+		t.Fatal("next device started before current final firmware")
+	}
+	token = transfer(t, s, ctx, "dongle", false, false, "sent")
+	p := mustPlan(t, s, ctx)
+	if p.FirmwareDone["dongle"] != "" || p.Pending == nil || p.Pending.Reset {
+		t.Fatal("final send prematurely completed device", p)
+	}
+	if _, err := s.Begin(ctx, "left", true); err == nil {
+		t.Fatal("next device started before final acknowledgement")
+	}
+	s = &TopologyStore{Root: s.Root}
+	if mustPlan(t, s, ctx).Pending == nil {
+		t.Fatal("pending final confirmation lost on reopen")
+	}
+	if _, err := s.Acknowledge(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	if mustPlan(t, s, ctx).FirmwareDone["dongle"] != "confirmed" {
+		t.Fatal("final acknowledgement did not finish device")
+	}
+	if _, err := s.Begin(ctx, "left", true); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSequentialCapableRoutineUpdateKeepsExistingTransferFlow(t *testing.T) {
+	s := &TopologyStore{Root: t.TempDir()}
+	ctx := setupFor("nice_nano_v2_dongle", "routine")
+	ctx.Sequential = true
+	if _, err := s.Declare(ctx, ctx.Variant.ID); err != nil {
+		t.Fatal(err)
+	}
+	transfer(t, s, ctx, "dongle", false, false, "sent")
+	p := mustPlan(t, s, ctx)
+	if p.Required || p.Pending != nil || p.FirmwareDone["dongle"] != "sent" {
+		t.Fatal("routine update unexpectedly requires migration confirmation", p)
 	}
 }

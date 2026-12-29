@@ -27,19 +27,20 @@ type SetupDevice struct {
 	Family     uint32 `json:"family"`
 }
 type FlashPlan struct {
-	Supported    bool                  `json:"supported"`
-	NeedsSetup   bool                  `json:"needsSetup"`
-	CanUndoSetup bool                  `json:"canUndoSetup,omitempty"`
-	Required     bool                  `json:"required"`
-	CanFlash     bool                  `json:"canFlash"`
-	NeedsRebuild bool                  `json:"needsRebuild"`
-	From         string                `json:"from"`
-	To           string                `json:"to"`
-	Options      []SetupOption         `json:"options"`
-	ResetDevices []SetupDevice         `json:"resetDevices"`
-	ResetDone    map[string]string     `json:"resetDone"`
-	FirmwareDone map[string]string     `json:"firmwareDone"`
-	Pending      *FlashAcknowledgement `json:"pending,omitempty"`
+	BootloaderReturned map[string]bool       `json:"bootloaderReturned,omitempty"`
+	Supported          bool                  `json:"supported"`
+	NeedsSetup         bool                  `json:"needsSetup"`
+	CanUndoSetup       bool                  `json:"canUndoSetup,omitempty"`
+	Required           bool                  `json:"required"`
+	CanFlash           bool                  `json:"canFlash"`
+	NeedsRebuild       bool                  `json:"needsRebuild"`
+	From               string                `json:"from"`
+	To                 string                `json:"to"`
+	Options            []SetupOption         `json:"options"`
+	ResetDevices       []SetupDevice         `json:"resetDevices"`
+	ResetDone          map[string]string     `json:"resetDone"`
+	FirmwareDone       map[string]string     `json:"firmwareDone"`
+	Pending            *FlashAcknowledgement `json:"pending,omitempty"`
 }
 type FlashAcknowledgement struct {
 	BuildID   string `json:"buildId"`
@@ -78,17 +79,18 @@ type setupCheckpoint struct {
 	Cycle          *flashCycle `json:"cycle,omitempty"`
 }
 type flashCycle struct {
-	Signature       string            `json:"signature"`
-	VariantID       string            `json:"variantId"`
-	BuildID         string            `json:"buildId"`
-	Required        bool              `json:"required"`
-	Attempted       bool              `json:"attempted"`
-	FirmwareStarted bool              `json:"firmwareStarted"`
-	Completed       bool              `json:"completed"`
-	Devices         []SetupDevice     `json:"devices"`
-	ResetDone       map[string]string `json:"resetDone"`
-	FirmwareDone    map[string]string `json:"firmwareDone"`
-	Receipt         *transferReceipt  `json:"receipt,omitempty"`
+	BootloaderReturned map[string]bool   `json:"bootloaderReturned,omitempty"`
+	Signature          string            `json:"signature"`
+	VariantID          string            `json:"variantId"`
+	BuildID            string            `json:"buildId"`
+	Required           bool              `json:"required"`
+	Attempted          bool              `json:"attempted"`
+	FirmwareStarted    bool              `json:"firmwareStarted"`
+	Completed          bool              `json:"completed"`
+	Devices            []SetupDevice     `json:"devices"`
+	ResetDone          map[string]string `json:"resetDone"`
+	FirmwareDone       map[string]string `json:"firmwareDone"`
+	Receipt            *transferReceipt  `json:"receipt,omitempty"`
 }
 type transferReceipt struct {
 	ID       string `json:"id"`
@@ -374,6 +376,7 @@ func derive(ctx Setup, state topologyState) (*flashCycle, FlashPlan) {
 	if !p.Required {
 		p.ResetDevices = devices(ctx.Variant)
 	}
+	p.BootloaderReturned = c.BootloaderReturned
 	p.FirmwareDone = c.FirmwareDone
 	if p.Required || ctx.Sequential {
 		p.ResetDone = c.ResetDone
@@ -524,8 +527,15 @@ func (s *TopologyStore) Begin(ctx Setup, deviceID string, reset bool) (string, e
 	if p.NeedsSetup {
 		return "", fmt.Errorf("select the installed keyboard setup before flashing")
 	}
-	if p.Pending != nil && (p.Pending.DeviceID != deviceID || p.Pending.Reset != reset) && !(reset && !p.Pending.Reset) {
+	if p.Pending != nil && (p.Pending.DeviceID != deviceID || p.Pending.Reset != reset) && !(!ctx.Sequential && reset && !p.Pending.Reset) {
 		return "", fmt.Errorf("acknowledge the previous transfer before starting another device")
+	}
+	if ctx.Sequential && c.Required {
+		for _, d := range c.Devices {
+			if !d.Retired && d.ID != deviceID && c.BootloaderReturned[d.ID] && c.FirmwareDone[d.ID] == "" {
+				return "", fmt.Errorf("Finish the current device before starting another device.")
+			}
+		}
 	}
 	if !reset && !p.CanFlash && !(ctx.Sequential && c.ResetDone[deviceID] != "") {
 		if ctx.Sequential {
@@ -559,10 +569,12 @@ func (s *TopologyStore) Begin(ctx Setup, deviceID string, reset bool) (string, e
 	}
 	if reset {
 		if !c.Required || c.Completed || (c.FirmwareStarted && !ctx.Sequential) {
+			c.BootloaderReturned = nil
 			c.ResetDone, c.FirmwareDone = map[string]string{}, map[string]string{}
 			c.FirmwareStarted = false
 		}
 		c.Required, c.Completed = true, false
+		delete(c.BootloaderReturned, deviceID)
 		delete(c.ResetDone, deviceID)
 		delete(c.FirmwareDone, deviceID)
 	} else {
@@ -606,7 +618,7 @@ func (s *TopologyStore) Finish(ctx Setup, token string, result Result, copyError
 	if copyError != nil || (r.Status != "sent" && r.Status != "unconfirmed") {
 		r.Status = "failed"
 	}
-	if !r.Reset && r.Status == "sent" {
+	if !r.Reset && r.Status == "sent" && (!ctx.Sequential || !state.Cycle.Required) {
 		state.Cycle.FirmwareDone[r.DeviceID] = "sent"
 		r.Consumed = true
 		complete(ctx, &state)
@@ -614,6 +626,16 @@ func (s *TopologyStore) Finish(ctx Setup, token string, result Result, copyError
 	return s.save(ctx, state)
 }
 func (s *TopologyStore) Acknowledge(ctx Setup, token string) (FlashPlan, error) {
+	return s.acknowledge(ctx, token, false)
+}
+
+// AcknowledgeBootloaderReturn records the guide's observed USB removal/return.
+// This is distinct from a user's restart acknowledgement and is not flash readback.
+func (s *TopologyStore) AcknowledgeBootloaderReturn(ctx Setup, token string) (FlashPlan, error) {
+	return s.acknowledge(ctx, token, true)
+}
+
+func (s *TopologyStore) acknowledge(ctx Setup, token string, observedReturn bool) (FlashPlan, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	state, err := s.load(ctx)
@@ -627,7 +649,16 @@ func (s *TopologyStore) Acknowledge(ctx Setup, token string) (FlashPlan, error) 
 	if token == "" || r.ID != token || r.BuildID != ctx.BuildID || (r.Status != "sent" && r.Status != "unconfirmed") {
 		return FlashPlan{}, fmt.Errorf("only a completed or uncertain final write can be acknowledged")
 	}
+	if observedReturn && (!r.Reset || !ctx.Sequential) {
+		return FlashPlan{}, fmt.Errorf("Automatic bootloader return can only be recorded for a compatible reset transfer.")
+	}
 	if !r.Consumed {
+		if observedReturn {
+			if state.Cycle.BootloaderReturned == nil {
+				state.Cycle.BootloaderReturned = map[string]bool{}
+			}
+			state.Cycle.BootloaderReturned[r.DeviceID] = true
+		}
 		if r.Reset {
 			state.Cycle.ResetDone[r.DeviceID] = "confirmed"
 		} else {

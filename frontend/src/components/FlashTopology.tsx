@@ -156,9 +156,17 @@ export function FlashTopology({
           </ol>
         )}
         {!plan.required && (
-          <button className="btn mt-2" disabled={busy} onClick={onExternal}>
-            {tr("I flashed outside the app or changed controllers")}
-          </button>
+          <details className="flash-recovery">
+            <summary>{tr("Changed controllers or flashed outside the app?")}</summary>
+            <p className="hint">
+              {tr(
+                "Tell the app so it can guide you through pairing cleanup and firmware installation for your current setup.",
+              )}
+            </p>
+            <button className="btn" disabled={busy} onClick={onExternal}>
+              {tr("I flashed outside the app or changed controllers")}
+            </button>
+          </details>
         )}
       </div>
     </>

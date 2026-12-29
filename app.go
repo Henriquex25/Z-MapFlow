@@ -508,6 +508,20 @@ func (a *App) ReportExternalFlash(buildID string) (flash.FlashPlan, error) {
 	}
 	return a.topologies.Forget(ctx)
 }
+
+// AcknowledgeBootloaderReturn records the USB transition observed by the guide.
+func (a *App) AcknowledgeBootloaderReturn(buildID, receiptID string) (flash.FlashPlan, error) {
+	if !a.operation.TryLock() {
+		return flash.FlashPlan{}, fmt.Errorf("aguarde a conclusão do envio de firmware em andamento")
+	}
+	defer a.operation.Unlock()
+	ctx, err := a.flashSetup(buildID)
+	if err != nil {
+		return flash.FlashPlan{}, err
+	}
+	return a.topologies.AcknowledgeBootloaderReturn(ctx, receiptID)
+}
+
 func (a *App) AcknowledgeFlash(buildID, receiptID string) (flash.FlashPlan, error) {
 	if !a.operation.TryLock() {
 		return flash.FlashPlan{}, fmt.Errorf("aguarde a conclusão do envio de firmware em andamento")

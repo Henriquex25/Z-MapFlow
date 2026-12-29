@@ -19,6 +19,7 @@ import {
 import { localizeMessage, tr, useLocale } from "../i18n";
 import type { Build, Plugin, Volume, FlashPlan } from "../types/keyboard";
 import { SkipCleanupDialog } from "./SkipCleanupDialog";
+import { DeviceFlashStatus } from "./DeviceFlashStatus";
 import { FlashGuidance } from "./FlashGuidance";
 import { FlashTopology } from "./FlashTopology";
 import { api, type FlashProgress } from "../services/api";
@@ -161,6 +162,15 @@ export function FlashModal({
             setUnconfirmed({ target: next.pending.deviceId, detail: next.pending.detail });
           else setNotice({ target: next.pending.deviceId, confirmed: false });
           setStep(3);
+        } else if (sequential) {
+          const unfinished = next.resetDevices.find(
+            (d) => !d.retired && next.bootloaderReturned?.[d.id] && !next.firmwareDone[d.id],
+          );
+          if (unfinished) {
+            setResetting(true);
+            setTarget(unfinished.id);
+            setStep(1);
+          }
         }
       })
       .catch((e) => {
@@ -270,6 +280,7 @@ export function FlashModal({
       return;
     }
     setBusy(true);
+    let readyForFinal = false;
     let artifactTarget = needsReset && resetTarget ? resetTarget.id : target;
     const selected = volumes.find((v) => v.path === volume);
     const watcher =
@@ -299,7 +310,7 @@ export function FlashModal({
         if (progress.buildId !== build.id || progress.targetId !== artifactTarget) return;
         setTransfer({ ...progress, changedAt: Date.now() });
       });
-      let result = plan?.supported
+      const result = plan?.supported
         ? await api.flashDevice(build.id, target, volume, needsReset)
         : await api.flash(build.id, artifactTarget, volume);
       if (!operationAlive.current) return;
@@ -318,14 +329,18 @@ export function FlashModal({
           applyPlan(await api.getFlashPlan(build.id));
           return;
         }
-        const acknowledged = await api.acknowledgeFlash(build.id, result.receiptId ?? "");
+        const acknowledged = await api.acknowledgeBootloaderReturn(
+          build.id,
+          result.receiptId ?? "",
+        );
         if (!operationAlive.current) return;
         applyPlan(acknowledged);
         if (!resetDevice?.retired) {
-          setSequenceStage("Installing keyboard firmware…");
-          artifactTarget = target;
-          result = await api.flashDevice(build.id, target, returned.path, false);
-          setReceipt(result.receiptId ?? "");
+          setVolumes([returned]);
+          setVolume(returned.path);
+          setManualVolume(null);
+          readyForFinal = true;
+          return;
         } else {
           setNotice({ target, confirmed: true, restartOnly: true, reset: true });
           applyPlan(await api.getFlashPlan(build.id));
@@ -355,8 +370,11 @@ export function FlashModal({
       activeWatcher.current = null;
       setSequenceStage("");
       unsubscribe();
-      clearVolume();
-      setStep(3);
+      if (readyForFinal) setStep(2);
+      else {
+        clearVolume();
+        setStep(3);
+      }
       setBusy(false);
     }
   };
@@ -372,7 +390,13 @@ export function FlashModal({
       } else setCompleted((old) => ({ ...old, [id]: "confirmed" }));
       setNotice({ target: id, confirmed: true, restartOnly, reset: !!plan?.pending?.reset });
       setUnconfirmed(null);
-      if (combined && plan?.pending?.reset && !resetDevice?.retired) {
+      if (combined && !plan?.pending?.reset && !resetDevice?.retired) {
+        clearVolume();
+        setNotice(null);
+        setReceipt("");
+        setTarget("");
+        setStep(0);
+      } else if (combined && plan?.pending?.reset && !resetDevice?.retired) {
         clearVolume();
         setNotice(null);
         setStep(1);
@@ -395,7 +419,13 @@ export function FlashModal({
   const titles = [
     hasDongle ? tr("Which device are you flashing?") : tr("Which half are you flashing?"),
     tr("Connect {0} by USB", targetName(target)),
-    tr("Review and send"),
+    tr(
+      combined
+        ? needsReset
+          ? "Review pairing cleanup"
+          : "Review final firmware"
+        : "Review and send",
+    ),
     tr("Check the result"),
   ];
   const PanelIcon =
@@ -492,7 +522,7 @@ export function FlashModal({
           <div>
             <h2 id="flash-title">
               {combined
-                ? tr("Clean up and install firmware")
+                ? tr("Clear pairing and install firmware")
                 : resetting
                   ? tr("Reset keyboard pairing")
                   : tr("Flash firmware to keyboard")}
@@ -515,7 +545,7 @@ export function FlashModal({
             {planError ? localizeMessage(planError) : tr("Checking the required flashing steps…")}
           </div>
         )}
-        {plan?.supported && (
+        {plan?.supported && (!sequential || step < 2 || plan.needsSetup || plan.needsRebuild) && (
           <FlashTopology
             plan={plan}
             busy={locked}
@@ -535,73 +565,127 @@ export function FlashModal({
 
         {plan && !plan.needsSetup && !plan.needsRebuild && (
           <>
+            {!sequential && variant.features?.includes("sequential-reset-flash") && (
+              <p className="notice" role="note">
+                <strong>{tr("Rebuild to use cleanup and installation together")}</strong>{" "}
+                {tr(
+                  "This firmware was compiled before automatic bootloader return was available. Close this guide and choose Save and build. Updating the app alone does not update previously compiled firmware.",
+                )}
+              </p>
+            )}
             {step === 0 && resetTargets.length > 0 && !plan.required && (
-              <div className="flash-mode">
-                <div className="flex gap-3 flex-wrap">
+              <section className="flash-mode" aria-labelledby="flash-operation-title">
+                <h3 id="flash-operation-title">{tr("What would you like to do?")}</h3>
+                <div
+                  className="flash-operation-options"
+                  role="group"
+                  aria-labelledby="flash-operation-title"
+                >
                   <button
-                    className={`btn ${!resetting ? "primary" : ""}`}
+                    className="btn flash-operation"
+                    aria-label={tr("Update firmware")}
                     aria-pressed={!resetting}
-                    onClick={() => {
-                      changePhase(false);
-                    }}
+                    disabled={locked}
+                    onClick={() => changePhase(false)}
                   >
-                    {tr("Keyboard firmware")}
+                    <span className="flash-operation-title">
+                      <ArrowDownToLine size={20} aria-hidden="true" />
+                      {tr("Update firmware")}
+                      {!resetting && (
+                        <Check className="flash-operation-check" size={18} aria-hidden="true" />
+                      )}
+                    </span>
+                    <span>
+                      {tr("Installs your changes and keeps existing Bluetooth pairings.")}
+                    </span>
                   </button>
                   <button
-                    className={`btn ${resetting ? "primary" : ""}`}
+                    className="btn flash-operation"
+                    aria-label={tr(
+                      sequential ? "Clear pairing and install firmware" : "Clear pairing",
+                    )}
                     aria-pressed={resetting}
-                    onClick={() => {
-                      changePhase(true);
-                    }}
+                    disabled={locked}
+                    onClick={() => changePhase(true)}
                   >
-                    <RotateCcw size={18} />
-                    {tr("Reset pairing first")}
+                    <span className="flash-operation-title">
+                      <RotateCcw size={20} aria-hidden="true" />
+                      {tr(sequential ? "Clear pairing and install firmware" : "Clear pairing")}
+                      {resetting && (
+                        <Check className="flash-operation-check" size={18} aria-hidden="true" />
+                      )}
+                    </span>
+                    <span>
+                      {tr(
+                        sequential
+                          ? "Clears stored Bluetooth and Studio settings, then guides you through installing the firmware. You confirm each transfer."
+                          : "This older build uses separate cleanup and installation steps.",
+                      )}
+                    </span>
                   </button>
                 </div>
-                <p className="hint mt-2">
-                  {tr(
-                    sequential
-                      ? "For ordinary keymap updates, keep pairing. Cleanup and installation can run together when a reset is needed."
-                      : "For ordinary keymap updates, keep pairing. Starting a manual reset requires resetting all listed devices before their keyboard firmware.",
-                  )}
-                </p>
-              </div>
+              </section>
             )}
-            {resetting && !plan.required && (
+            {combined && (
+              <section
+                className="flash-combined-summary"
+                aria-label={tr("Cleanup and installation in one process")}
+              >
+                <strong>{tr("Cleanup and installation in one process")}</strong>
+                <ol>
+                  <li>{tr("Enter bootloader manually")}</li>
+                  <li aria-hidden="true">→</li>
+                  <li>{tr("Flash reset firmware")}</li>
+                  <li aria-hidden="true">→</li>
+                  <li>{tr("Automatic bootloader return")}</li>
+                  <li aria-hidden="true">→</li>
+                  <li>{tr("Confirm and flash final firmware")}</li>
+                </ol>
+                {step === 0 && (
+                  <p>
+                    {tr(
+                      "After the automatic bootloader return, review and send the final firmware. Confirm its restart to finish this device before choosing the next.",
+                    )}
+                  </p>
+                )}
+              </section>
+            )}
+            {resetting && !sequential && !plan.required && (
               <p className="notice" role="note">
                 {tr(
-                  sequential
-                    ? "Cleanup erases Bluetooth pairings and stored ZMK settings, including Studio changes. The controller returns to the bootloader automatically, and the app installs its matching firmware in the same process. Your saved project and bootloader are kept."
-                    : "Reset firmware clears Bluetooth bonds and stored ZMK settings, including Studio changes. Send it to each device, let it restart, then re-enter the bootloader and install its keyboard firmware. It does not erase the bootloader or your project in this app.",
+                  "Reset firmware clears Bluetooth bonds and stored ZMK settings, including Studio changes. Send it to each device, let it restart, then re-enter the bootloader and install its keyboard firmware. It does not erase the bootloader or your project in this app.",
                 )}
               </p>
             )}
 
             <ol className="flash-progress" aria-label={tr("Flashing steps")}>
-              {[hasDongle ? "Choose device" : "Choose half", "Connect", "Send", "Result"].map(
-                (label, index) => (
-                  <li
-                    key={label}
-                    className={`${index === step ? "current" : ""} ${index === 2 && sendIssue ? sendIssue : index < step ? "complete" : ""}`}
-                    aria-current={index === step ? "step" : undefined}
-                  >
-                    <span className="flash-progress-number" aria-hidden="true">
-                      {index === 2 && sendIssue ? (
-                        unconfirmed ? (
-                          <TriangleAlert size={18} />
-                        ) : (
-                          <CircleX size={18} />
-                        )
-                      ) : index < step ? (
-                        <Check size={18} />
+              {[
+                hasDongle ? "Choose device" : "Choose half",
+                "Connect",
+                combined ? "Clean and install" : "Send",
+                "Result",
+              ].map((label, index) => (
+                <li
+                  key={label}
+                  className={`${index === step ? "current" : ""} ${index === 2 && sendIssue ? sendIssue : index < step ? "complete" : ""}`}
+                  aria-current={index === step ? "step" : undefined}
+                >
+                  <span className="flash-progress-number" aria-hidden="true">
+                    {index === 2 && sendIssue ? (
+                      unconfirmed ? (
+                        <TriangleAlert size={18} />
                       ) : (
-                        index + 1
-                      )}
-                    </span>
-                    <span>{tr(label)}</span>
-                  </li>
-                ),
-              )}
+                        <CircleX size={18} />
+                      )
+                    ) : index < step ? (
+                      <Check size={18} />
+                    ) : (
+                      index + 1
+                    )}
+                  </span>
+                  <span>{tr(label)}</span>
+                </li>
+              ))}
             </ol>
 
             <section
@@ -623,13 +707,6 @@ export function FlashModal({
                   {!resetting && (
                     <FlashGuidance key={JSON.stringify(completed)} buildId={build.id} />
                   )}
-                  {combined && (
-                    <p className="notice" role="note">
-                      {tr(
-                        "One process per device: reset pairing, return to the bootloader automatically, then install keyboard firmware. Connect only the selected device by USB and keep the other devices powered off until finished.",
-                      )}
-                    </p>
-                  )}
                   <p>
                     {tr(
                       hasDongle
@@ -645,7 +722,7 @@ export function FlashModal({
                     {targets.map((t) => (
                       <div
                         key={t.id}
-                        className={`flash-device-card ${target === t.id ? "selected" : ""}`}
+                        className={`flash-device-card ${combined ? "with-history" : ""} ${target === t.id ? "selected" : ""}`}
                       >
                         <button
                           className="btn flash-target"
@@ -665,13 +742,10 @@ export function FlashModal({
                             <Keyboard size={28} aria-hidden="true" />
                           )}
                           <span>{tr(t.name)}</span>
-                          {combined && resetCompleted[t.id] === "skipped" && (
+                          {!combined && resetCompleted[t.id] === "skipped" && (
                             <small>{tr("Cleanup skipped")}</small>
                           )}
-                          {combined && resetCompleted[t.id] === "confirmed" && !completed[t.id] && (
-                            <small>{tr("Cleanup complete — firmware pending")}</small>
-                          )}
-                          {completed[t.id] && (
+                          {!combined && completed[t.id] && (
                             <small>
                               {completed[t.id] === "skipped" ? (
                                 <Info size={16} aria-hidden="true" />
@@ -690,6 +764,20 @@ export function FlashModal({
                             </small>
                           )}
                         </button>
+                        {combined && firmwareCompleted[t.id] === "confirmed" && (
+                          <strong className="flash-device-complete">
+                            <Check size={16} aria-hidden="true" />
+                            {tr("Device completed")}
+                          </strong>
+                        )}
+                        {combined && (
+                          <DeviceFlashStatus
+                            plan={plan}
+                            deviceId={t.id}
+                            name={t.name}
+                            retired={"retired" in t && t.retired}
+                          />
+                        )}
                         {resetting &&
                           plan.required &&
                           (("retired" in t && t.retired) || sequential) &&
@@ -809,7 +897,30 @@ export function FlashModal({
 
               {step === 2 && (
                 <>
-                  {resetting && plan.supported && plan.required && !busy && (
+                  {combined && !needsReset && plan?.bootloaderReturned?.[target] && !busy && (
+                    <div className="notice flash-transfer-status" role="status">
+                      <strong>
+                        {tr("Automatic bootloader return detected — {0}", targetName(target))}
+                      </strong>
+                      <p>
+                        {tr(
+                          "The reset was sent and the controller returned to the bootloader automatically. The final firmware has not been sent yet. Review it below and click Flash final firmware.",
+                        )}
+                      </p>
+                    </div>
+                  )}
+                  {combined &&
+                    !needsReset &&
+                    plan?.resetDone[target] === "confirmed" &&
+                    !plan?.bootloaderReturned?.[target] && (
+                      <p className="notice" role="note">
+                        {tr(
+                          "The reset restart was acknowledged manually. Automatic bootloader return was not recorded.",
+                        )}
+                      </p>
+                    )}
+
+                  {needsReset && plan.supported && plan.required && !busy && (
                     <p className="notice flash-transfer-status" role="note">
                       {tr(
                         "Reset clears stored Bluetooth and Studio settings. Your saved project is kept.",
@@ -858,9 +969,6 @@ export function FlashModal({
                   {needsReset && (
                     <strong>
                       {tr("Reset pairing")} — {resetTarget?.artifact}
-                      {combined && !resetDevice?.retired && (
-                        <> → {build.artifacts.find((a) => a.targetId === target)?.name}</>
-                      )}
                     </strong>
                   )}
                   <dl className="flash-review">
@@ -901,7 +1009,9 @@ export function FlashModal({
                     <p>
                       {combined
                         ? tr(
-                            "This send authorizes cleanup and the matching final firmware on this device. Keep it connected while the bootloader returns automatically.",
+                            needsReset
+                              ? "This sends only the reset firmware. Keep this device connected. After automatic bootloader return, the guide will wait for you to send the final firmware."
+                              : "This sends the final keyboard firmware without repeating cleanup. After the controller restarts, confirm to finish this device.",
                           )
                         : resetResult
                           ? tr(
@@ -924,7 +1034,12 @@ export function FlashModal({
                 <div className="flash-warning" role="alert">
                   <div>
                     <strong>
-                      {tr("Transfer not confirmed — {0}", targetName(unconfirmed.target))}
+                      {tr(
+                        combined && !resetResult
+                          ? "Final firmware transfer not confirmed — {0}"
+                          : "Transfer not confirmed — {0}",
+                        targetName(unconfirmed.target),
+                      )}
                     </strong>
                     <p>
                       {tr(
@@ -970,13 +1085,21 @@ export function FlashModal({
                             targetName(notice.target),
                           )
                         : notice.restartOnly
-                          ? tr("Firmware restart acknowledged — {0}", targetName(notice.target))
+                          ? tr(
+                              combined
+                                ? "Final firmware transfer acknowledged — {0}"
+                                : "Firmware restart acknowledged — {0}",
+                              targetName(notice.target),
+                            )
                           : notice.confirmed
                             ? tr(
                                 "Keyboard operation confirmed by you — {0}",
                                 targetName(notice.target),
                               )
-                            : tr("File sent — {0}", targetName(notice.target))}
+                            : tr(
+                                combined ? "Final firmware sent — {0}" : "File sent — {0}",
+                                targetName(notice.target),
+                              )}
                     </strong>
                     <p>
                       {resetResult
@@ -999,7 +1122,7 @@ export function FlashModal({
                               )
                             : tr(
                                 combined
-                                  ? "This device's firmware was sent. Disconnect or power it off, then continue with the next device. Power all devices and test the keyboard after every matching firmware is installed."
+                                  ? "The final firmware was sent. After observing this controller restart, finish the device below to return to device selection. Test the keyboard after every device is installed."
                                   : "Wait for the keyboard to restart and test the new layout. Then connect the next half in bootloader mode if needed.",
                               )}
                     </p>
@@ -1007,13 +1130,29 @@ export function FlashModal({
                 </div>
               )}
             </section>
+            {step === 3 && combined && plan && (
+              <section className="flash-result-history">
+                <h4>{tr("What happened on this device")}</h4>
+                <DeviceFlashStatus
+                  plan={plan}
+                  deviceId={target}
+                  name={targetName(target)}
+                  retired={!!resetDevice?.retired}
+                />
+                <p className="hint">
+                  {tr(
+                    "These are recorded transfers and restart observations. They do not independently verify erased settings or keyboard operation.",
+                  )}
+                </p>
+              </section>
+            )}
             {step === 3 && error && (notice || unconfirmed) && (
               <p className="notice error" role="alert">
                 {localizeMessage(error)}
               </p>
             )}
 
-            {Object.keys(completed).length > 0 && (
+            {!combined && Object.keys(completed).length > 0 && (
               <div className="flash-completed" aria-label={tr("Transfer progress")}>
                 {targets.map((t) => (
                   <span key={t.id} className={completed[t.id] ? "complete" : ""}>
@@ -1044,7 +1183,13 @@ export function FlashModal({
                 <>
                   <button
                     className="btn"
-                    disabled={step === 0 || locked}
+                    disabled={
+                      step === 0 ||
+                      locked ||
+                      (combined &&
+                        !!plan?.bootloaderReturned?.[target] &&
+                        !firmwareCompleted[target])
+                    }
                     onClick={() => {
                       setError("");
                       setStep(step === 2 ? 1 : 0);
@@ -1081,8 +1226,21 @@ export function FlashModal({
                         <ArrowDownToLine size={22} aria-hidden="true" />
                       )}
                       {busy
-                        ? tr("Sending firmware…")
-                        : tr("Send firmware{0}", ` — ${targetName(target)}`)}
+                        ? tr(
+                            combined
+                              ? needsReset
+                                ? "Sending reset firmware…"
+                                : "Sending final firmware…"
+                              : "Sending firmware…",
+                          )
+                        : tr(
+                            combined
+                              ? needsReset
+                                ? "Flash reset{0}"
+                                : "Flash final firmware{0}"
+                              : "Send firmware{0}",
+                            ` — ${targetName(target)}`,
+                          )}
                     </button>
                   )}
                 </>
@@ -1114,32 +1272,48 @@ export function FlashModal({
                   </button>
                 </>
               )}
-              {step === 3 && notice && !resetNeedsAcknowledgement && (
+              {step === 3 &&
+                notice &&
+                !resetNeedsAcknowledgement &&
+                !(combined && !resetResult) && (
+                  <>
+                    <button className="btn" onClick={allSent ? () => restart(false) : onClose}>
+                      {allSent ? tr("Flash again") : tr("Close")}
+                    </button>
+                    <button
+                      className="btn primary"
+                      onClick={
+                        allSent
+                          ? resetting && !sequential
+                            ? () => {
+                                setResetting(false);
+                                restart(false);
+                              }
+                            : onClose
+                          : () => restart(false)
+                      }
+                    >
+                      {allSent ? (
+                        <Check size={20} aria-hidden="true" />
+                      ) : (
+                        <ArrowRight size={20} aria-hidden="true" />
+                      )}
+                      {allSent
+                        ? tr(
+                            resetting && !sequential ? "Continue with keyboard firmware" : "Finish",
+                          )
+                        : tr(hasDongle ? "Flash next device" : "Flash next half")}
+                    </button>
+                  </>
+                )}
+              {step === 3 && notice && combined && !resetResult && (
                 <>
-                  <button className="btn" onClick={allSent ? () => restart(false) : onClose}>
-                    {allSent ? tr("Flash again") : tr("Close")}
+                  <button className="btn" onClick={onClose}>
+                    {tr("Close and resume later")}
                   </button>
-                  <button
-                    className="btn primary"
-                    onClick={
-                      allSent
-                        ? resetting && !sequential
-                          ? () => {
-                              setResetting(false);
-                              restart(false);
-                            }
-                          : onClose
-                        : () => restart(false)
-                    }
-                  >
-                    {allSent ? (
-                      <Check size={20} aria-hidden="true" />
-                    ) : (
-                      <ArrowRight size={20} aria-hidden="true" />
-                    )}
-                    {allSent
-                      ? tr(resetting && !sequential ? "Continue with keyboard firmware" : "Finish")
-                      : tr(hasDongle ? "Flash next device" : "Flash next half")}
+                  <button className="btn primary" disabled={locked} onClick={confirm}>
+                    <Check size={20} aria-hidden="true" />
+                    {tr("Controller restarted — finish device")}
                   </button>
                 </>
               )}

@@ -28,13 +28,37 @@ Escolha **Fazer flash** para abrir o assistente por etapas. A barra de progresso
 4. **Resultado.** Espere o teclado reiniciar e teste o novo layout. O resultado distingue arquivo enviado, gravação final não confirmada e cópia interrompida. Use **Gravar próxima metade** para iniciar a próxima metade ou **Concluir** após enviar todos os alvos.
 
 Cada tela mostra somente os controles da etapa atual. Para avançar, selecione a metade ou o volume, conforme a etapa. O arquivo só é enviado ao usar **Enviar firmware** na tela de revisão.
-O aplicativo escolhe o artefato do alvo informado. Uma cópia concluída confirma o envio, mas o funcionamento final deve ser verificado no teclado. O aplicativo não ativa automaticamente o bootloader.
+O aplicativo escolhe o artefato do alvo informado. Uma cópia concluída confirma o envio, mas o funcionamento final deve ser verificado no teclado. A primeira entrada no bootloader é manual; o reset compatível retorna automaticamente.
 
 ![Assistente de flash do Z-MapFlow mostrando a metade esquerda, o volume do bootloader e o firmware UF2 correspondente antes do envio](/images/z-mapflow-flash-wizard.png)
 
 *Exemplo da etapa 3: confira o alvo, o firmware e a revisão da compilação antes de usar Enviar firmware. A captura mostra a interface padrão em inglês.*
 
 Nos perfis Sofle, o app verifica a arquitetura instalada e explica quando é necessário limpar os pareamentos. Novas compilações oferecem um processo por dispositivo: **bootloader → firmware de reset → retorno automático ao bootloader → firmware final correspondente**. Você pode ignorar a limpeza após reconhecer o aviso sobre pareamento. O progresso fica salvo por dispositivo. Compilações antigas mantêm o guia anterior em duas fases; recompile para usar o retorno automático. Consulte o [guia de migração e retomada](./dongle#migracao-obrigatoria-e-retomada). Atualizações comuns de keymap mantêm os pareamentos.
+
+## Escolha a operação completa
+
+**Atualizar firmware** instala suas alterações mantendo os pareamentos. **Limpar pareamentos e instalar firmware** orienta o processo completo, um dispositivo por vez:
+
+1. Entre no bootloader manualmente e selecione o dispositivo.
+2. Confira e clique em **Gravar reset**.
+3. Aguarde **Retorno automático ao bootloader detectado**. O firmware final ainda não foi enviado.
+4. Confira e clique em **Gravar firmware final**.
+5. Observe o reinício e clique em **Controladora reiniciou — concluir dispositivo**. O assistente retorna à seleção e marca esse dispositivo como concluído.
+
+Cada cartão registra separadamente a limpeza, o retorno automático e o firmware final. Um reconhecimento manual nunca é apresentado como detecção automática. Envios antigos permanecem visíveis; o retorno USB não registrado aparece como **Não registrado**. Esses registros não verificam independentemente a limpeza das configurações nem o funcionamento do teclado.
+
+Uma compilação antiga mostra um aviso explícito para recompilar. Faça isso uma vez para incluir o retorno automático no reset. Se você já compilou com esse recurso, instalar uma prévia mais nova do aplicativo não exige recompilar o mesmo firmware.
+
+![Opções completas e histórico separado por dispositivo, com dados simulados](/images/z-mapflow-flash-operations-pt.png)
+
+Depois da limpeza, o assistente aguarda o envio explícito do firmware final:
+
+![Retorno automático detectado, aguardando Gravar firmware final, com dados simulados](/images/z-mapflow-flash-final-review-pt.png)
+
+Após o envio, a confirmação conclui somente o dispositivo selecionado:
+
+![Firmware final enviado, aguardando confirmação do reinício, com dados simulados](/images/z-mapflow-flash-final-confirm-pt.png)
 
 ## Corrigir uma escolha acidental da configuração
 

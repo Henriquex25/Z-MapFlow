@@ -352,6 +352,7 @@ export namespace flash {
 	    }
 	}
 	export class FlashPlan {
+	    bootloaderReturned?: Record<string, boolean>;
 	    supported: boolean;
 	    needsSetup: boolean;
 	    canUndoSetup?: boolean;
@@ -372,6 +373,7 @@ export namespace flash {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.bootloaderReturned = source["bootloaderReturned"];
 	        this.supported = source["supported"];
 	        this.needsSetup = source["needsSetup"];
 	        this.canUndoSetup = source["canUndoSetup"];
