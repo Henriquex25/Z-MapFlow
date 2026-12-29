@@ -21,6 +21,9 @@ vi.mock("../services/api", () => ({
     reportExternalFlash: vi.fn(),
     acknowledgeFlash: vi.fn(),
     acknowledgeBootloaderReturn: vi.fn(),
+    setFlashMode: vi.fn(),
+    prepareFlashDevice: vi.fn(),
+    restartFlashGuide: vi.fn(),
   },
 }));
 const drive = { path: "/simulated/UF2", name: "UF2", board: "nRF52840" };
@@ -28,6 +31,7 @@ let plan: FlashPlan;
 let latestDevice = "";
 function setup(returning = false) {
   const { plugin, build } = dongleFixture();
+  let bootPhase = 0;
   for (const v of plugin.variants) {
     v.features = [...(v.features ?? []), "pairing-migration"];
   }
@@ -43,6 +47,9 @@ function setup(returning = false) {
     }));
   }
   plan = {
+    mode: "cleanup",
+    migration: true,
+    skipWarning: true,
     supported: true,
     needsSetup: false,
     required: true,
@@ -66,16 +73,21 @@ function setup(returning = false) {
   vi.mocked(api.getFlashPlan).mockImplementation(async () => structuredClone(plan));
   vi.mocked(api.flashDevice).mockImplementation(async (_build, id, _path, reset) => {
     latestDevice = id;
-    if (!reset && !build.resetBootloader) plan.firmwareDone[id] = "sent";
-    if (build.resetBootloader)
+    if (!reset) {
+      plan.firmwareDone[id] = "sent";
+      delete plan.pending;
+    }
+    if (build.resetBootloader && reset) {
+      bootPhase = 1;
       plan.pending = {
         buildId: "build",
         receiptId: `receipt-${id}`,
         deviceId: id,
-        reset,
+        reset: true,
         status: "sent",
         detail: "",
       };
+    }
     return { status: "sent", detail: "", receiptId: `receipt-${id}` };
   });
   vi.mocked(api.acknowledgeFlash).mockImplementation(async (_build, token) => {
@@ -84,6 +96,40 @@ function setup(returning = false) {
     else plan.resetDone[latestDevice] = "confirmed";
     delete plan.pending;
     plan.canFlash = plan.resetDevices.every((d) => !!plan.resetDone[d.id]);
+    return structuredClone(plan);
+  });
+  vi.mocked(api.volumes).mockImplementation(async () => {
+    if (build.resetBootloader && bootPhase === 1) {
+      bootPhase = 2;
+      return [];
+    }
+    return [drive];
+  });
+  vi.mocked(api.setFlashMode).mockImplementation(async (_id, cleanup, accept) => {
+    if (!cleanup && plan.skipWarning && !accept) throw Error("warning required");
+    plan.mode = cleanup ? "cleanup" : "firmware";
+    plan.required = cleanup;
+    plan.canFlash = !cleanup;
+    delete plan.pending;
+    return structuredClone(plan);
+  });
+  vi.mocked(api.prepareFlashDevice).mockImplementation(async (_build, id, cleanup) => {
+    delete plan.firmwareDone[id];
+    delete plan.pending;
+    if (cleanup) {
+      delete plan.resetDone[id];
+      if (plan.bootloaderReturned) delete plan.bootloaderReturned[id];
+    }
+    return structuredClone(plan);
+  });
+  vi.mocked(api.restartFlashGuide).mockImplementation(async () => {
+    plan.mode = plan.migration ? "cleanup" : "firmware";
+    plan.required = !!plan.migration;
+    plan.canFlash = !plan.required;
+    plan.resetDone = {};
+    plan.firmwareDone = {};
+    plan.bootloaderReturned = {};
+    delete plan.pending;
     return structuredClone(plan);
   });
   return { plugin, build };
@@ -108,7 +154,7 @@ async function send(name: string) {
   await waitFor(() => expect(screen.getByRole("button", { name: "Next step" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Next step" }));
   fireEvent.click(
-    screen.getByRole("button", {
+    await screen.findByRole("button", {
       name: new RegExp(`^(Send firmware|Flash reset|Flash final firmware) — ${name}$`),
     }),
   );
@@ -430,98 +476,137 @@ it("requires acknowledging the warning to skip retired cleanup and excludes the 
   expect(screen.getByRole("button", { name: "Left" })).toBeInTheDocument();
 });
 
-it("waits for separate reset, final firmware and completion confirmations per device", async () => {
+it("uses five cleanup stages, sends reset before final firmware, and records OS completion", async () => {
   const { plugin, build } = setup();
   build.resetBootloader = true;
-  let bootPhase = 0;
-  vi.mocked(api.volumes).mockImplementation(async () => {
-    if (bootPhase === 1) {
-      bootPhase = 2;
-      return [];
-    }
-    return [drive];
-  });
-  vi.mocked(api.flashDevice).mockImplementation(async (_build, id, _path, reset) => {
-    latestDevice = id;
-    if (reset) bootPhase = 1;
-    else
-      plan.pending = {
-        buildId: "build",
-        receiptId: `receipt-${id}`,
-        deviceId: id,
-        reset: false,
-        status: "sent",
-        detail: "",
-      };
-    return { status: "sent", detail: "", receiptId: `receipt-${id}` };
-  });
   render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
-  await screen.findByText("The architecture changed. Pairing reset is needed on every device.");
-  expect(screen.queryByRole("button", { name: /2\. Install/ })).not.toBeInTheDocument();
-  for (const name of ["USB dongle", "Left", "Right"]) {
-    await send(name);
-    const finalButton = await screen.findByRole("button", {
-      name: `Flash final firmware — ${name}`,
-    });
-    expect(api.flashDevice).toHaveBeenCalledTimes(
-      ["USB dongle", "Left", "Right"].indexOf(name) * 2 + 1,
-    );
-    expect(screen.getByText(`Automatic bootloader return detected — ${name}`)).toBeVisible();
-    expect(plan.firmwareDone[latestDevice]).toBeUndefined();
-    fireEvent.click(finalButton);
-    await screen.findByText(`Final firmware sent — ${name}`);
-    fireEvent.click(screen.getByRole("button", { name: "Controller restarted — finish device" }));
-    await screen.findByRole("button", { name: "Left" });
-  }
-  expect(api.flashDevice).toHaveBeenCalledTimes(6);
-  expect(vi.mocked(api.flashDevice).mock.calls.map((call) => [call[1], call[3]])).toEqual([
-    ["dongle", true],
-    ["dongle", false],
+  await screen.findByRole("button", { name: "Left" });
+  expect(screen.getByRole("list", { name: "Flashing steps" }).querySelectorAll("li")).toHaveLength(
+    5,
+  );
+  await send("Left");
+  expect(api.prepareFlashDevice).toHaveBeenCalledWith("build", "left", true);
+  const final = await screen.findByRole("button", { name: "Flash final firmware — Left" });
+  expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "left", drive.path, true);
+  expect(screen.getByText("Automatic bootloader return detected — Left")).toBeVisible();
+  fireEvent.click(final);
+  await screen.findByText("Firmware sent — Left");
+  expect(
+    screen.getByRole("list", { name: "Flashing steps" }).querySelector('[aria-current="step"]'),
+  ).toHaveTextContent("Result");
+  expect(vi.mocked(api.flashDevice).mock.calls.map((c) => [c[1], c[3]])).toEqual([
     ["left", true],
     ["left", false],
-    ["right", true],
-    ["right", false],
   ]);
-  expect(api.acknowledgeBootloaderReturn).toHaveBeenCalledTimes(3);
-  expect(api.acknowledgeFlash).toHaveBeenCalledTimes(6);
-  expect(screen.getAllByText("Device completed")).toHaveLength(3);
+  expect(screen.getByRole("button", { name: "Left" })).toHaveTextContent("Completed");
+  expect(screen.getByRole("button", { name: "Right" })).toBeEnabled();
 });
 
-it("offers the active-device pairing warning and sends only final firmware after skipping", async () => {
+it("reflashes a completed device from reset without losing the other device markers", async () => {
   const { plugin, build } = setup();
   build.resetBootloader = true;
-  vi.mocked(api.skipRetiredReset).mockImplementation(async (_build, id) => {
-    plan.resetDone[id] = "skipped";
-    return structuredClone(plan);
-  });
+  plan.resetDone = { dongle: "confirmed", left: "confirmed" };
+  plan.bootloaderReturned = { dongle: true, left: true };
+  plan.firmwareDone = { dongle: "confirmed", left: "sent" };
   render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
-  await screen.findByText("The architecture changed. Pairing reset is needed on every device.");
-  fireEvent.click(screen.getAllByRole("button", { name: "Skip cleanup for this device" })[0]);
-  expect(screen.getByRole("alertdialog")).toHaveTextContent(
-    "the dongle and halves may fail to connect",
+  await send("USB dongle");
+  expect(api.prepareFlashDevice).toHaveBeenCalledWith("build", "dongle", true);
+  await screen.findByRole("button", { name: "Flash final firmware — USB dongle" });
+  expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "dongle", drive.path, true);
+  expect(plan.firmwareDone.left).toBe("sent");
+});
+
+it("keeps keymap-only updates reset-free and completes from a successful host transfer", async () => {
+  const { plugin, build } = setup();
+  build.resetBootloader = true;
+  plan.mode = "firmware";
+  plan.migration = false;
+  plan.skipWarning = false;
+  plan.required = false;
+  plan.canFlash = true;
+  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
+  expect(await screen.findByRole("button", { name: "Update firmware" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
   );
-  expect(api.skipRetiredReset).not.toHaveBeenCalled();
+  expect(screen.getByRole("list", { name: "Flashing steps" }).querySelectorAll("li")).toHaveLength(
+    4,
+  );
+  await send("USB dongle");
+  await screen.findByText("Firmware sent — USB dongle");
+  expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "dongle", drive.path, false);
+  expect(api.acknowledgeBootloaderReturn).not.toHaveBeenCalled();
+});
+
+it("always offers firmware-only mode and requires the migration risk acknowledgement", async () => {
+  const { plugin, build } = setup();
+  build.resetBootloader = true;
+  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Update firmware" }));
+  expect(api.setFlashMode).not.toHaveBeenCalled();
+  expect(screen.getByRole("alertdialog")).toHaveTextContent("Skipping cleanup");
   fireEvent.click(screen.getByRole("button", { name: "I understand, skip cleanup" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-  await send("USB dongle");
-  await screen.findByText("Final firmware sent — USB dongle");
-  expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "dongle", drive.path, false);
-  expect(api.acknowledgeFlash).not.toHaveBeenCalled();
-});
-
-it("resumes a cleaned device directly at final firmware after reopening", async () => {
-  const { plugin, build } = setup();
-  build.resetBootloader = true;
-  plan.resetDone.left = "confirmed";
-  plan.firmwareDone.dongle = "sent";
-  plan.resetDone.dongle = "confirmed";
-  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
+  expect(api.setFlashMode).toHaveBeenCalledWith("build", false, true);
   await send("Left");
-  await screen.findByText("Final firmware sent — Left");
+  await screen.findByText("Firmware sent — Left");
   expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "left", drive.path, false);
 });
 
-it("never installs final firmware after reset transfer failure", async () => {
+it("restarts only the guide and permits choosing a completed device again", async () => {
+  const { plugin, build } = setup();
+  build.resetBootloader = true;
+  plan.mode = "firmware";
+  plan.migration = false;
+  plan.skipWarning = false;
+  plan.required = false;
+  plan.canFlash = true;
+  plan.firmwareDone = { dongle: "confirmed", left: "sent" };
+  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
+  const dongle = await screen.findByRole("button", { name: "USB dongle" });
+  expect(dongle).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Restart guide" }));
+  await waitFor(() => expect(api.restartFlashGuide).toHaveBeenCalledWith("build"));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "USB dongle" })).toHaveTextContent("Pending"),
+  );
+  expect(api.flashDevice).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Update firmware" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+it("records an uncertain final transfer only after the user's acknowledgement", async () => {
+  const { plugin, build } = setup();
+  build.resetBootloader = true;
+  plan.mode = "firmware";
+  plan.migration = false;
+  plan.skipWarning = false;
+  plan.required = false;
+  plan.canFlash = true;
+  vi.mocked(api.flashDevice).mockImplementation(async (_b, id) => {
+    latestDevice = id;
+    plan.pending = {
+      buildId: "build",
+      receiptId: `receipt-${id}`,
+      deviceId: id,
+      reset: false,
+      status: "unconfirmed",
+      detail: "USB",
+    };
+    return { status: "unconfirmed", receiptId: `receipt-${id}`, detail: "USB" };
+  });
+  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
+  await send("Left");
+  await screen.findByText("Transfer not confirmed — Left");
+  expect(plan.firmwareDone.left).toBeUndefined();
+  fireEvent.click(screen.getByRole("button", { name: "Keyboard works — confirm" }));
+  await screen.findByText("Firmware sent — Left");
+  expect(screen.getByRole("button", { name: "Left" })).toHaveTextContent("Completed");
+});
+
+it("does not send final firmware if reset transfer fails", async () => {
   const { plugin, build } = setup();
   build.resetBootloader = true;
   vi.mocked(api.flashDevice).mockRejectedValue(Error("Interrupted USB write"));
@@ -529,191 +614,5 @@ it("never installs final firmware after reset transfer failure", async () => {
   await send("Left");
   await screen.findByText("Transfer failed — Left");
   expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "left", drive.path, true);
-  expect(api.acknowledgeFlash).not.toHaveBeenCalled();
-});
-
-it.each(["sent", "unconfirmed"])(
-  "cleans a retired dongle without sending final firmware (reset result: %s)",
-  async (status) => {
-    const { plugin, build } = setup(true);
-    build.resetBootloader = true;
-    let bootPhase = 0;
-    vi.mocked(api.volumes).mockImplementation(async () => {
-      if (bootPhase === 1) {
-        bootPhase = 2;
-        return [];
-      }
-      return [drive];
-    });
-    vi.mocked(api.flashDevice).mockImplementation(async (_build, id) => {
-      latestDevice = id;
-      bootPhase = 1;
-      return { status, detail: "USB final write", receiptId: `receipt-${id}` };
-    });
-    render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
-    await send("USB dongle");
-    await screen.findByText("Reset transfer acknowledged — USB dongle");
-    expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "dongle", drive.path, true);
-    expect(api.acknowledgeFlash).toHaveBeenCalledExactlyOnceWith("build", "receipt-dongle");
-  },
-);
-
-it("stops the sequence if saving the automatic restart acknowledgement fails", async () => {
-  const { plugin, build } = setup();
-  build.resetBootloader = true;
-  let bootPhase = 0;
-  vi.mocked(api.volumes).mockImplementation(async () => {
-    if (bootPhase === 1) {
-      bootPhase = 2;
-      return [];
-    }
-    return [drive];
-  });
-  vi.mocked(api.flashDevice).mockImplementation(async () => {
-    bootPhase = 1;
-    return { status: "sent", detail: "", receiptId: "receipt-left" };
-  });
-  vi.mocked(api.acknowledgeFlash).mockRejectedValue(Error("Cannot save restart"));
-  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
-  await send("Left");
-  await screen.findByText("Transfer failed — Left");
-  expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "left", drive.path, true);
-  expect(plan.resetDone.left).toBeUndefined();
-});
-
-it("resumes a pending final write and still cleans the next device", async () => {
-  const { plugin, build } = setup();
-  build.resetBootloader = true;
-  plan.resetDone.dongle = "confirmed";
-  plan.pending = {
-    buildId: "build",
-    receiptId: "final-dongle",
-    deviceId: "dongle",
-    reset: false,
-    status: "unconfirmed",
-    detail: "USB restart",
-  };
-  let bootPhase = 0;
-  vi.mocked(api.volumes).mockImplementation(async () => {
-    if (bootPhase === 1) {
-      bootPhase = 2;
-      return [];
-    }
-    return [drive];
-  });
-  vi.mocked(api.acknowledgeFlash).mockImplementation(async (_build, token) => {
-    if (token === "final-dongle") {
-      plan.firmwareDone.dongle = "confirmed";
-      delete plan.pending;
-    } else plan.resetDone.left = "confirmed";
-    return structuredClone(plan);
-  });
-  vi.mocked(api.flashDevice).mockImplementation(async (_build, id, _path, reset) => {
-    if (reset) bootPhase = 1;
-    else plan.firmwareDone[id] = "sent";
-    return { status: "sent", detail: "", receiptId: `receipt-${id}` };
-  });
-  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
-  await screen.findByText("Final firmware transfer not confirmed — USB dongle");
-  fireEvent.click(screen.getByRole("button", { name: "Controller restarted — acknowledge" }));
-  await screen.findByRole("button", { name: "Left" });
-  await send("Left");
-  fireEvent.click(await screen.findByRole("button", { name: "Flash final firmware — Left" }));
-  await screen.findByText("Final firmware sent — Left");
-  expect(vi.mocked(api.flashDevice).mock.calls.map((call) => [call[1], call[3]])).toEqual([
-    ["left", true],
-    ["left", false],
-  ]);
-});
-
-it("does not send final firmware if the guide unmounts during acknowledgement", async () => {
-  const { plugin, build } = setup();
-  build.resetBootloader = true;
-  let bootPhase = 0;
-  let resolveAck!: (plan: FlashPlan) => void;
-  vi.mocked(api.volumes).mockImplementation(async () => {
-    if (bootPhase === 1) {
-      bootPhase = 2;
-      return [];
-    }
-    return [drive];
-  });
-  vi.mocked(api.flashDevice).mockImplementation(async () => {
-    bootPhase = 1;
-    return { status: "sent", detail: "", receiptId: "receipt-left" };
-  });
-  vi.mocked(api.acknowledgeFlash).mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        resolveAck = resolve;
-      }),
-  );
-  const view = render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
-  await send("Left");
-  await waitFor(() => expect(api.acknowledgeFlash).toHaveBeenCalled());
-  view.unmount();
-  await act(async () => {
-    resolveAck(structuredClone(plan));
-  });
-  expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "left", drive.path, true);
-});
-
-it("presents complete operation choices and names the combined confirmation", async () => {
-  const { plugin, build } = setup();
-  build.resetBootloader = true;
-  plan.required = false;
-  plan.canFlash = true;
-  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
-  const update = await screen.findByRole("button", { name: "Update firmware" });
-  const cleanup = screen.getByRole("button", { name: "Clear pairing and install firmware" });
-  expect(update).toHaveTextContent("keeps existing Bluetooth pairings");
-  expect(cleanup).toHaveTextContent("You confirm each transfer");
-  expect(screen.queryByText("Reset pairing first")).not.toBeInTheDocument();
-  expect(api.flashDevice).not.toHaveBeenCalled();
-  fireEvent.click(cleanup);
-  expect(cleanup).toHaveAttribute("aria-pressed", "true");
-  expect(
-    screen.getByRole("region", { name: "Cleanup and installation in one process" }),
-  ).toHaveTextContent("Automatic bootloader return");
-  fireEvent.click(screen.getByRole("button", { name: "Left" }));
-  fireEvent.click(screen.getByRole("button", { name: "Next step" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Next step" })).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: "Next step" }));
-  expect(screen.getByRole("heading", { name: "Review pairing cleanup" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Flash reset — Left" })).toBeEnabled();
-  expect(api.flashDevice).not.toHaveBeenCalled();
-});
-
-it("explains that old firmware needs recompilation instead of promising automatic return", async () => {
-  const { plugin, build } = setup();
-  plugin.variants[1].features!.push("sequential-reset-flash");
-  plan.required = false;
-  plan.canFlash = true;
-  const close = vi.fn();
-  render(<FlashModal build={build} plugin={plugin} onClose={close} />);
-  await screen.findByText("Rebuild to use cleanup and installation together");
-  expect(
-    screen.getByText(/Updating the app alone does not update previously compiled firmware/),
-  ).toBeVisible();
-  expect(
-    screen.queryByRole("button", { name: "Clear pairing and install firmware" }),
-  ).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Clear pairing" })).toBeVisible();
-  expect(api.flashDevice).not.toHaveBeenCalled();
-});
-
-it("reopens the device awaiting final firmware instead of allowing another device", async () => {
-  const { plugin, build } = setup();
-  build.resetBootloader = true;
-  plan.resetDone.dongle = "confirmed";
-  plan.bootloaderReturned = { dongle: true };
-  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
-  await screen.findByRole("heading", { name: "Connect USB dongle by USB" });
-  expect(screen.getByRole("button", { name: "Previous step" })).toBeDisabled();
-  expect(screen.queryByRole("button", { name: "Left" })).not.toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Next step" })).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: "Next step" }));
-  expect(screen.getByRole("button", { name: "Flash final firmware — USB dongle" })).toBeEnabled();
-  expect(screen.getByText(/The final firmware has not been sent yet/)).toBeVisible();
-  expect(api.flashDevice).not.toHaveBeenCalled();
+  expect(api.acknowledgeBootloaderReturn).not.toHaveBeenCalled();
 });

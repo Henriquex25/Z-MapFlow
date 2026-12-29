@@ -36,21 +36,19 @@ The app selects the artifact associated with the target. A completed copy confir
 
 *Example of step 3: review the target, firmware and build revision before choosing Send firmware.*
 
-## Choose the complete operation
+## Choose the operation
 
-**Update firmware** installs your changes while keeping pairings. **Clear pairing and install firmware** guides the complete process for one device at a time:
+**Update firmware** uses four stages: **Device → Connect → Install → Result**, keeping pairings. **Clear pairing and install firmware** uses five: **Device → Connect → Clean → Install → Result**. Clean sends reset firmware; Install detects automatic bootloader return and waits for **Flash final firmware**.
 
-1. Enter the bootloader manually and select that device.
-2. Review and choose **Flash reset**.
-3. Wait for **Automatic bootloader return detected**. The final firmware has not been sent yet.
-4. Review and choose **Flash final firmware**.
-5. Observe the restart and choose **Controller restarted — finish device**. The guide returns to selection and marks that device complete.
+A topology change recommends cleanup. **Update firmware** remains available; acknowledge the pairing warning to continue without cleanup. Ordinary keymap changes on the installed topology default to firmware-only updates. Starting or resuming manual cleanup does not turn it into an architecture change.
 
-Each card records cleanup, automatic bootloader return and final firmware separately. A manual restart acknowledgement never becomes an automatic-detection record. Old completed transfers remain visible; their unrecorded USB return stays **Not recorded**. These records do not independently verify settings erasure or keyboard operation.
+Completed markers are informational. Select any device, including one already complete, to start again. In cleanup mode, this sends reset first even if an earlier attempt already recorded cleanup. Only the selected device's progress is cleared. The reset icon in the header restarts the guide without changing controller settings or requiring a build.
 
-An older firmware build shows an explicit rebuild notice. Recompile once to add automatic bootloader return to the reset image. If you already compiled with that feature, installing a newer app preview does not require recompiling the same firmware.
+A successful OS-confirmed final transfer returns to selection and marks that device complete. If the final write is uncertain, acknowledge the observed restart to record completion. These records are not independent firmware readback. Detailed history and compiler advice are under **Details** / **Help and details**.
 
-![Operation choices and separate history for each device, with simulated data](/images/z-mapflow-flash-operations.png)
+Old firmware without automatic bootloader return still needs one rebuild to add that feature. If you already compiled with it, guide/UI updates alone do not require recompilation.
+
+![Compact operation choices and informational completion markers, with simulated data](/images/z-mapflow-flash-operations.png)
 
 ## Correct an accidental setup choice
 

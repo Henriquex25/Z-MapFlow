@@ -27,6 +27,9 @@ type SetupDevice struct {
 	Family     uint32 `json:"family"`
 }
 type FlashPlan struct {
+	Mode               string                `json:"mode,omitempty"`
+	Migration          bool                  `json:"migration,omitempty"`
+	SkipWarning        bool                  `json:"skipWarning,omitempty"`
 	BootloaderReturned map[string]bool       `json:"bootloaderReturned,omitempty"`
 	Supported          bool                  `json:"supported"`
 	NeedsSetup         bool                  `json:"needsSetup"`
@@ -79,6 +82,7 @@ type setupCheckpoint struct {
 	Cycle          *flashCycle `json:"cycle,omitempty"`
 }
 type flashCycle struct {
+	Mode               string            `json:"mode,omitempty"`
 	BootloaderReturned map[string]bool   `json:"bootloaderReturned,omitempty"`
 	Signature          string            `json:"signature"`
 	VariantID          string            `json:"variantId"`
@@ -365,11 +369,27 @@ func derive(ctx Setup, state topologyState) (*flashCycle, FlashPlan) {
 		c = &flashCycle{Signature: sig, VariantID: ctx.Variant.ID, BuildID: ctx.BuildID, Required: required, Devices: mergeDevices(ctx.Variant, sources...), ResetDone: map[string]string{}, FirmwareDone: map[string]string{}}
 	}
 	if c.BuildID != ctx.BuildID {
+		if ctx.Sequential {
+			c.Mode = ""
+		}
 		c.BuildID = ctx.BuildID
 		c.FirmwareDone = map[string]string{}
 		if c.Receipt != nil && (!c.Receipt.Reset || c.Receipt.Consumed) {
 			c.Receipt = nil
 		}
+	}
+	if ctx.Sequential {
+		p.Migration = state.Current != sig
+		if c.Mode == "" || c.Completed {
+			if p.Migration {
+				c.Mode = "cleanup"
+			} else {
+				c.Mode = "firmware"
+			}
+		}
+		c.Required = c.Mode == "cleanup"
+		p.Mode = c.Mode
+		p.SkipWarning = p.Migration || (c.Required && c.Attempted && len(c.ResetDone) > 0)
 	}
 	p.Required = c.Required && !c.Completed
 	p.ResetDevices = c.Devices
@@ -527,15 +547,8 @@ func (s *TopologyStore) Begin(ctx Setup, deviceID string, reset bool) (string, e
 	if p.NeedsSetup {
 		return "", fmt.Errorf("select the installed keyboard setup before flashing")
 	}
-	if p.Pending != nil && (p.Pending.DeviceID != deviceID || p.Pending.Reset != reset) && !(!ctx.Sequential && reset && !p.Pending.Reset) {
+	if !ctx.Sequential && p.Pending != nil && (p.Pending.DeviceID != deviceID || p.Pending.Reset != reset) && !(!ctx.Sequential && reset && !p.Pending.Reset) {
 		return "", fmt.Errorf("acknowledge the previous transfer before starting another device")
-	}
-	if ctx.Sequential && c.Required {
-		for _, d := range c.Devices {
-			if !d.Retired && d.ID != deviceID && c.BootloaderReturned[d.ID] && c.FirmwareDone[d.ID] == "" {
-				return "", fmt.Errorf("Finish the current device before starting another device.")
-			}
-		}
 	}
 	if !reset && !p.CanFlash && !(ctx.Sequential && c.ResetDone[deviceID] != "") {
 		if ctx.Sequential {
@@ -572,6 +585,9 @@ func (s *TopologyStore) Begin(ctx Setup, deviceID string, reset bool) (string, e
 			c.BootloaderReturned = nil
 			c.ResetDone, c.FirmwareDone = map[string]string{}, map[string]string{}
 			c.FirmwareStarted = false
+		}
+		if ctx.Sequential {
+			c.Mode = "cleanup"
 		}
 		c.Required, c.Completed = true, false
 		delete(c.BootloaderReturned, deviceID)
@@ -618,7 +634,7 @@ func (s *TopologyStore) Finish(ctx Setup, token string, result Result, copyError
 	if copyError != nil || (r.Status != "sent" && r.Status != "unconfirmed") {
 		r.Status = "failed"
 	}
-	if !r.Reset && r.Status == "sent" && (!ctx.Sequential || !state.Cycle.Required) {
+	if !r.Reset && r.Status == "sent" {
 		state.Cycle.FirmwareDone[r.DeviceID] = "sent"
 		r.Consumed = true
 		complete(ctx, &state)
@@ -719,15 +735,21 @@ func (s *TopologyStore) SkipRetiredReset(ctx Setup, deviceID string) (FlashPlan,
 		return FlashPlan{}, err
 	}
 	c, p := derive(ctx, state)
-	if c == nil || p.NeedsSetup || !p.Required || (c.FirmwareStarted && !ctx.Sequential) || p.Pending != nil {
+	if c == nil || p.NeedsSetup || !p.Required || (c.FirmwareStarted && !ctx.Sequential) || (!ctx.Sequential && p.Pending != nil) {
 		return FlashPlan{}, fmt.Errorf("Cleanup cannot be skipped while a transfer acknowledgement is pending or outside an active migration.")
 	}
 	for _, d := range c.Devices {
 		if d.ID != deviceID {
 			continue
 		}
-		if (!d.Retired && !ctx.Sequential) || c.ResetDone[d.ID] != "" || c.FirmwareDone[d.ID] != "" {
+		if !ctx.Sequential && (!d.Retired || c.ResetDone[d.ID] != "" || c.FirmwareDone[d.ID] != "") {
 			return FlashPlan{}, fmt.Errorf("Cleanup cannot be skipped for this device at this stage.")
+		}
+		if ctx.Sequential {
+			delete(c.FirmwareDone, d.ID)
+			delete(c.BootloaderReturned, d.ID)
+			c.Receipt = nil
+			c.Completed = false
 		}
 		c.ResetDone[d.ID] = "skipped"
 		c.Attempted = true

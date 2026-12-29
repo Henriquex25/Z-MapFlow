@@ -36,29 +36,23 @@ O aplicativo escolhe o artefato do alvo informado. Uma cópia concluída confirm
 
 Nos perfis Sofle, o app verifica a arquitetura instalada e explica quando é necessário limpar os pareamentos. Novas compilações oferecem um processo por dispositivo: **bootloader → firmware de reset → retorno automático ao bootloader → firmware final correspondente**. Você pode ignorar a limpeza após reconhecer o aviso sobre pareamento. O progresso fica salvo por dispositivo. Compilações antigas mantêm o guia anterior em duas fases; recompile para usar o retorno automático. Consulte o [guia de migração e retomada](./dongle#migracao-obrigatoria-e-retomada). Atualizações comuns de keymap mantêm os pareamentos.
 
-## Escolha a operação completa
+## Escolha a operação
 
-**Atualizar firmware** instala suas alterações mantendo os pareamentos. **Limpar pareamentos e instalar firmware** orienta o processo completo, um dispositivo por vez:
+**Atualizar firmware** usa quatro etapas: **Dispositivo → Conexão → Instalação → Resultado**, mantendo os pareamentos. **Limpar pareamentos e instalar firmware** usa cinco: **Dispositivo → Conexão → Limpeza → Instalação → Resultado**. Limpeza grava o reset; Instalação detecta o retorno automático ao bootloader e aguarda **Gravar firmware final**.
 
-1. Entre no bootloader manualmente e selecione o dispositivo.
-2. Confira e clique em **Gravar reset**.
-3. Aguarde **Retorno automático ao bootloader detectado**. O firmware final ainda não foi enviado.
-4. Confira e clique em **Gravar firmware final**.
-5. Observe o reinício e clique em **Controladora reiniciou — concluir dispositivo**. O assistente retorna à seleção e marca esse dispositivo como concluído.
+Uma mudança de arquitetura recomenda a limpeza. **Atualizar firmware** continua disponível; confirme o aviso sobre pareamento para seguir sem limpeza. Uma alteração comum de keymap na arquitetura instalada abre o fluxo sem reset. Uma limpeza manual iniciada ou incompleta não passa a significar mudança de arquitetura.
 
-Cada cartão registra separadamente a limpeza, o retorno automático e o firmware final. Um reconhecimento manual nunca é apresentado como detecção automática. Envios antigos permanecem visíveis; o retorno USB não registrado aparece como **Não registrado**. Esses registros não verificam independentemente a limpeza das configurações nem o funcionamento do teclado.
+As marcações de concluído são informativas. Selecione qualquer dispositivo, mesmo concluído, para começar novamente. No modo com limpeza, o reset é gravado primeiro mesmo que uma tentativa anterior já o tenha registrado. Apenas o progresso do dispositivo escolhido é limpo. O ícone de reiniciar no cabeçalho reinicia o assistente, sem alterar configurações das controladoras nem exigir nova compilação.
 
-Uma compilação antiga mostra um aviso explícito para recompilar. Faça isso uma vez para incluir o retorno automático no reset. Se você já compilou com esse recurso, instalar uma prévia mais nova do aplicativo não exige recompilar o mesmo firmware.
+Se o sistema confirmar o envio final, o assistente retorna à seleção e marca o dispositivo como concluído. Se a escrita final for incerta, reconheça o reinício observado para confirmar. Esses registros não são verificação independente da memória do dispositivo. O histórico técnico e as recomendações do compilador ficam em **Detalhes** / **Ajuda e detalhes**.
 
-![Opções completas e histórico separado por dispositivo, com dados simulados](/images/z-mapflow-flash-operations-pt.png)
+Um firmware antigo sem retorno automático ainda precisa ser recompilado uma vez para incluir esse recurso. Se você já compilou com ele, mudanças na interface do assistente não exigem nova compilação.
 
-Depois da limpeza, o assistente aguarda o envio explícito do firmware final:
+![Escolha de fluxo e marcadores informativos de conclusão, com dados simulados](/images/z-mapflow-flash-operations-pt.png)
 
-![Retorno automático detectado, aguardando Gravar firmware final, com dados simulados](/images/z-mapflow-flash-final-review-pt.png)
+![Retorno automático detectado e firmware final aguardando envio, com dados simulados](/images/z-mapflow-flash-final-review-pt.png)
 
-Após o envio, a confirmação conclui somente o dispositivo selecionado:
-
-![Firmware final enviado, aguardando confirmação do reinício, com dados simulados](/images/z-mapflow-flash-final-confirm-pt.png)
+![Resultado do envio e seleção do próximo dispositivo, com dados simulados](/images/z-mapflow-flash-final-confirm-pt.png)
 
 ## Corrigir uma escolha acidental da configuração
 

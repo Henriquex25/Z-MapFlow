@@ -3161,3 +3161,68 @@ input[type="checkbox"]:focus-visible {
   grid-template-rows: 28px 24px;
   min-height: 84px;
 }
+
+/* The guide shows the current action; explanatory history is optional. */
+.flash-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.flash-mode .flash-operation {
+  padding: 10px 12px;
+  justify-content: center;
+}
+.flash-operation .flash-operation-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.flash-mode {
+  margin: 10px 0 0;
+}
+.flash-migration-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.flash-migration-warning .btn {
+  padding: 4px 10px;
+  min-height: 32px;
+}
+.flash-help,
+.flash-controller-details,
+.flash-card-details {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.flash-help summary,
+.flash-controller-details summary,
+.flash-card-details summary {
+  cursor: pointer;
+}
+.flash-help {
+  margin-top: 14px;
+}
+.flash-card-details {
+  padding: 0 10px 8px;
+}
+.flash-done-message {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success);
+}
+.flash-modal .flash-device-card.with-history .flash-target {
+  grid-template-rows: 28px 24px 18px;
+  min-height: 112px;
+}
+.flash-progress {
+  flex-wrap: wrap;
+}
+
+.flash-progress.five-stages {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}

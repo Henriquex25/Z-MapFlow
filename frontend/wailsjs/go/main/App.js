@@ -134,6 +134,10 @@ export function NewProject(arg1) {
   return window['go']['main']['App']['NewProject'](arg1);
 }
 
+export function PrepareFlashDevice(arg1, arg2, arg3) {
+  return window['go']['main']['App']['PrepareFlashDevice'](arg1, arg2, arg3);
+}
+
 export function PreviewSources(arg1) {
   return window['go']['main']['App']['PreviewSources'](arg1);
 }
@@ -144,6 +148,10 @@ export function RecordCommunityMinute() {
 
 export function ReportExternalFlash(arg1) {
   return window['go']['main']['App']['ReportExternalFlash'](arg1);
+}
+
+export function RestartFlashGuide(arg1) {
+  return window['go']['main']['App']['RestartFlashGuide'](arg1);
 }
 
 export function SaveAndBuild(arg1) {
@@ -164,6 +172,10 @@ export function SetAppLanguage(arg1) {
 
 export function SetCompilationProvider(arg1, arg2) {
   return window['go']['main']['App']['SetCompilationProvider'](arg1, arg2);
+}
+
+export function SetFlashMode(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetFlashMode'](arg1, arg2, arg3);
 }
 
 export function SetInstalledTopology(arg1, arg2) {

@@ -6,6 +6,7 @@ import { tr, localizeMessage } from "../i18n";
 export function SkipCleanupDialog({
   device,
   active = false,
+  all = false,
   busy,
   error,
   onCancel,
@@ -13,6 +14,7 @@ export function SkipCleanupDialog({
 }: {
   device: string;
   active?: boolean;
+  all?: boolean;
   busy: boolean;
   error: string;
   onCancel: () => void;
@@ -61,7 +63,9 @@ export function SkipCleanupDialog({
       >
         <TriangleAlert size={32} aria-hidden="true" />
         <p className="hint">{device}</p>
-        <h2 id="skip-reset-title">{tr("This device's cleanup will be skipped")}</h2>
+        <h2 id="skip-reset-title">
+          {tr(all ? "Skip pairing cleanup?" : "This device's cleanup will be skipped")}
+        </h2>
         <p id="skip-reset-warning">
           {tr(
             active

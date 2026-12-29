@@ -625,7 +625,7 @@ func TestSequentialMigrationFinishesEachDeviceAndPreservesProgress(t *testing.T)
 		s = &TopologyStore{Root: s.Root}
 		p := mustPlan(t, s, ctx)
 		for _, done := range []string{"dongle", "left", "right"}[:i+1] {
-			if p.FirmwareDone[done] != "confirmed" {
+			if p.FirmwareDone[done] != "sent" {
 				t.Fatal("next reset lost completed firmware", p)
 			}
 		}
@@ -697,9 +697,9 @@ func TestObservedBootloaderReturnIsSeparateFromManualAcknowledgement(t *testing.
 	}
 }
 
-func TestSequentialFinalTransferNeedsAcknowledgementBeforeNextDevice(t *testing.T) {
+func TestSequentialProgressDoesNotBlockAnotherDevice(t *testing.T) {
 	s := &TopologyStore{Root: t.TempDir()}
-	ctx := setupFor("nice_nano_v2_dongle", "pending-final")
+	ctx := setupFor("nice_nano_v2_dongle", "advisory")
 	ctx.Sequential = true
 	if _, err := s.Declare(ctx, "nice_nano_v2"); err != nil {
 		t.Fatal(err)
@@ -708,26 +708,12 @@ func TestSequentialFinalTransferNeedsAcknowledgementBeforeNextDevice(t *testing.
 	if _, err := s.AcknowledgeBootloaderReturn(ctx, token); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Begin(ctx, "left", true); err == nil {
-		t.Fatal("next device started before current final firmware")
+	transfer(t, s, ctx, "dongle", false, false, "sent")
+	if mustPlan(t, s, ctx).FirmwareDone["dongle"] != "sent" {
+		t.Fatal("OS-confirmed transfer not recorded")
 	}
-	token = transfer(t, s, ctx, "dongle", false, false, "sent")
-	p := mustPlan(t, s, ctx)
-	if p.FirmwareDone["dongle"] != "" || p.Pending == nil || p.Pending.Reset {
-		t.Fatal("final send prematurely completed device", p)
-	}
-	if _, err := s.Begin(ctx, "left", true); err == nil {
-		t.Fatal("next device started before final acknowledgement")
-	}
-	s = &TopologyStore{Root: s.Root}
-	if mustPlan(t, s, ctx).Pending == nil {
-		t.Fatal("pending final confirmation lost on reopen")
-	}
-	if _, err := s.Acknowledge(ctx, token); err != nil {
+	if _, err := s.PrepareDevice(ctx, "left", true); err != nil {
 		t.Fatal(err)
-	}
-	if mustPlan(t, s, ctx).FirmwareDone["dongle"] != "confirmed" {
-		t.Fatal("final acknowledgement did not finish device")
 	}
 	if _, err := s.Begin(ctx, "left", true); err != nil {
 		t.Fatal(err)

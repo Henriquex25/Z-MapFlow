@@ -54,6 +54,7 @@ it("identifies integrated preparation, byte progress and the environment used by
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: "Flash firmware" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("Help and details"));
   expect(within(screen.getByRole("dialog")).getByText(/Integrated \(experimental\)/)).toBeVisible();
 });
 

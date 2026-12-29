@@ -82,6 +82,11 @@ export const api = {
   selectVolume: (id: string) => native(() => go.SelectBootloader(id)),
   flash: go.FlashFirmware,
   flashDevice: go.FlashDevice,
+  restartFlashGuide: (buildId: string): Promise<FlashPlan> => go.RestartFlashGuide(buildId),
+  setFlashMode: (buildId: string, cleanup: boolean, acceptRisk = false): Promise<FlashPlan> =>
+    go.SetFlashMode(buildId, cleanup, acceptRisk),
+  prepareFlashDevice: (buildId: string, deviceId: string, cleanup: boolean): Promise<FlashPlan> =>
+    go.PrepareFlashDevice(buildId, deviceId, cleanup),
   getFlashPlan: (buildId: string): Promise<FlashPlan> => go.GetFlashPlan(buildId),
   undoFlashSetupSelection: (buildId: string): Promise<FlashPlan> =>
     go.UndoFlashSetupSelection(buildId),

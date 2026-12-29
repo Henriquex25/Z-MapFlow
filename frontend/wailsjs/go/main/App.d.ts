@@ -76,11 +76,15 @@ export function LoadProject():Promise<models.Session>;
 
 export function NewProject(arg1:string):Promise<models.Session>;
 
+export function PrepareFlashDevice(arg1:string,arg2:string,arg3:boolean):Promise<flash.FlashPlan>;
+
 export function PreviewSources(arg1:models.Project):Promise<Array<firmware.SourceFile>>;
 
 export function RecordCommunityMinute():Promise<community.Status>;
 
 export function ReportExternalFlash(arg1:string):Promise<flash.FlashPlan>;
+
+export function RestartFlashGuide(arg1:string):Promise<flash.FlashPlan>;
 
 export function SaveAndBuild(arg1:models.Project):Promise<models.Project>;
 
@@ -91,6 +95,8 @@ export function SelectBootloader(arg1:string):Promise<flash.Volume>;
 export function SetAppLanguage(arg1:string):Promise<void>;
 
 export function SetCompilationProvider(arg1:string,arg2:models.Project):Promise<void>;
+
+export function SetFlashMode(arg1:string,arg2:boolean,arg3:boolean):Promise<flash.FlashPlan>;
 
 export function SetInstalledTopology(arg1:string,arg2:string):Promise<flash.FlashPlan>;
 

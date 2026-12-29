@@ -1289,5 +1289,22 @@
   "Pending": "Pendente",
   "Not applicable": "Não se aplica",
   "This sends the final keyboard firmware without repeating cleanup. After the controller restarts, confirm to finish this device.": "Este envio grava o firmware final do teclado sem repetir a limpeza. Após a controladora reiniciar, confirme para concluir este dispositivo.",
-  "Finish the current device before starting another device.": "Conclua o dispositivo atual antes de iniciar outro dispositivo."
+  "Finish the current device before starting another device.": "Conclua o dispositivo atual antes de iniciar outro dispositivo.",
+  "Restart guide": "Reiniciar assistente",
+  "Clear guide progress only; controller settings are kept.": "Limpa apenas o progresso do assistente; mantém as configurações das controladoras.",
+  "All devices": "Todos os dispositivos",
+  "Skip pairing cleanup?": "Ignorar a limpeza de pareamentos?",
+  "Architecture changed. Pairing cleanup is recommended.": "A arquitetura mudou. Recomendamos limpar os pareamentos.",
+  "Skip cleanup": "Pular limpeza",
+  "Rebuild this firmware to enable pairing cleanup.": "Recompile este firmware para habilitar a limpeza de pareamentos.",
+  "Clean": "Limpeza",
+  "Install": "Instalação",
+  "Device": "Dispositivo",
+  "Enter bootloader using RESET or your key combo, then connect this device by USB.": "Ative o bootloader pelo RESET ou pelo combo e conecte este dispositivo por USB.",
+  "Controller instructions": "Instruções da controladora",
+  "Help and details": "Ajuda e detalhes",
+  "This clears Bluetooth pairings and stored Studio settings.": "Isso apaga os pareamentos Bluetooth e os ajustes salvos do Studio.",
+  "Firmware sent — {0}": "Firmware enviado — {0}",
+  "Cleanup complete — {0}": "Limpeza concluída — {0}",
+  "Acknowledge the pairing warning before skipping cleanup.": "Confirme o aviso de pareamento antes de pular a limpeza."
 }

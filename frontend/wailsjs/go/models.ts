@@ -352,6 +352,9 @@ export namespace flash {
 	    }
 	}
 	export class FlashPlan {
+	    mode?: string;
+	    migration?: boolean;
+	    skipWarning?: boolean;
 	    bootloaderReturned?: Record<string, boolean>;
 	    supported: boolean;
 	    needsSetup: boolean;
@@ -373,6 +376,9 @@ export namespace flash {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.migration = source["migration"];
+	        this.skipWarning = source["skipWarning"];
 	        this.bootloaderReturned = source["bootloaderReturned"];
 	        this.supported = source["supported"];
 	        this.needsSetup = source["needsSetup"];
