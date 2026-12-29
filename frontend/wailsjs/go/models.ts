@@ -212,6 +212,7 @@ export namespace firmware {
 	    }
 	}
 	export class Build {
+	    resetBootloader?: boolean;
 	    failureCode?: string;
 	    environment?: Environment;
 	    preparation?: nativeenv.Progress;
@@ -234,6 +235,7 @@ export namespace firmware {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.resetBootloader = source["resetBootloader"];
 	        this.failureCode = source["failureCode"];
 	        this.environment = this.convertValues(source["environment"], Environment);
 	        this.preparation = this.convertValues(source["preparation"], nativeenv.Progress);

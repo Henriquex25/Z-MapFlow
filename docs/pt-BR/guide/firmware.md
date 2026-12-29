@@ -34,7 +34,7 @@ O aplicativo escolhe o artefato do alvo informado. Uma cópia concluída confirm
 
 *Exemplo da etapa 3: confira o alvo, o firmware e a revisão da compilação antes de usar Enviar firmware. A captura mostra a interface padrão em inglês.*
 
-Nos perfis Sofle, o app verifica primeiro a organização instalada. Trocar entre central em uma metade e dongle USB acrescenta a sequência obrigatória **Limpar todos os dispositivos → Instalar firmware do teclado**. O firmware final fica bloqueado até registrar cada envio de reset e confirmação de reinício. Consulte o [guia de migração e retomada](./dongle#migracao-obrigatoria-e-retomada). Atualizações comuns na organização registrada não exigem limpeza.
+Nos perfis Sofle, o app verifica a arquitetura instalada e explica quando é necessário limpar os pareamentos. Novas compilações oferecem um processo por dispositivo: **bootloader → firmware de reset → retorno automático ao bootloader → firmware final correspondente**. Você pode ignorar a limpeza após reconhecer o aviso sobre pareamento. O progresso fica salvo por dispositivo. Compilações antigas mantêm o guia anterior em duas fases; recompile para usar o retorno automático. Consulte o [guia de migração e retomada](./dongle#migracao-obrigatoria-e-retomada). Atualizações comuns de keymap mantêm os pareamentos.
 
 ## Corrigir uma escolha acidental da configuração
 

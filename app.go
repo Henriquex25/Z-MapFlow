@@ -439,7 +439,7 @@ func (a *App) flashSetup(buildID string) (flash.Setup, error) {
 			}
 		}
 	}
-	return flash.Setup{Plugin: d.Descriptor(), Variant: v, BuildID: buildID, ResetAvailable: resetAvailable, ResetTargets: resetTargets}, nil
+	return flash.Setup{Sequential: b.ResetBootloader, Plugin: d.Descriptor(), Variant: v, BuildID: buildID, ResetAvailable: resetAvailable, ResetTargets: resetTargets}, nil
 }
 func (a *App) GetFlashPlan(buildID string) (flash.FlashPlan, error) {
 	ctx, err := a.flashSetup(buildID)

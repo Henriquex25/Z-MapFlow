@@ -602,3 +602,63 @@ func TestSkipCleanupOnlyForRetiredDevicePersistsAndNeverPermitsItsFirmware(t *te
 		t.Fatal("destination dongle skipped cleanup")
 	}
 }
+
+func TestSequentialMigrationFinishesEachDeviceAndPreservesProgress(t *testing.T) {
+	s := &TopologyStore{Root: t.TempDir()}
+	ctx := setupFor("nice_nano_v2_dongle", "sequential-build")
+	ctx.Sequential = true
+	if _, err := s.Declare(ctx, "nice_nano_v2"); err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"dongle", "left", "right"} {
+		if _, err := s.Begin(ctx, id, false); err == nil {
+			t.Fatal("unclean device bypassed cleanup", id)
+		}
+		token := transfer(t, s, ctx, id, true, false, "unconfirmed")
+		if _, err := s.Begin(ctx, id, false); err == nil {
+			t.Fatal("unacknowledged reset bypassed")
+		}
+		if _, err := s.Acknowledge(ctx, token); err != nil {
+			t.Fatal(err)
+		}
+		transfer(t, s, ctx, id, false, false, "sent")
+		s = &TopologyStore{Root: s.Root}
+		p := mustPlan(t, s, ctx)
+		for _, done := range []string{"dongle", "left", "right"}[:i+1] {
+			if p.FirmwareDone[done] != "sent" {
+				t.Fatal("next reset lost completed firmware", p)
+			}
+		}
+		if p.Required != (i != 2) {
+			t.Fatal("incorrect migration completion", p)
+		}
+	}
+}
+
+func TestSequentialSkipIsDistinctAndRetiredCleanupCanFinishLast(t *testing.T) {
+	s := &TopologyStore{Root: t.TempDir()}
+	ctx := setupFor("nice_nano_v2", "return")
+	ctx.Sequential = true
+	if _, err := s.Declare(ctx, "nice_nano_v2_dongle"); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"left", "right"} {
+		p, err := s.SkipRetiredReset(ctx, id)
+		if err != nil || p.ResetDone[id] != "skipped" {
+			t.Fatal("explicit active-device skip failed", p, err)
+		}
+		transfer(t, s, ctx, id, false, false, "sent")
+	}
+	if !mustPlan(t, s, ctx).Required {
+		t.Fatal("retired cleanup silently bypassed")
+	}
+	if _, err := s.SkipRetiredReset(ctx, "dongle"); err != nil {
+		t.Fatal(err)
+	}
+	if mustPlan(t, s, ctx).Required {
+		t.Fatal("last retired acknowledgement did not complete migration")
+	}
+	if _, err := s.Begin(ctx, "dongle", false); err == nil {
+		t.Fatal("retired device received final firmware")
+	}
+}

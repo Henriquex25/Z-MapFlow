@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+config ZMAPFLOW_RESET_BOOTLOADER
+    bool "Return to the UF2 bootloader after successful settings reset"
+    default n
+    depends on ZMK_SETTINGS_RESET_ON_START && SOC_NRF52840
+    help
+      Only reset firmware enables this. Failed erases never trigger a restart.

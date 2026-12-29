@@ -287,3 +287,33 @@ func TestCancelBuildCleansUpAndKeepsSnapshot(t *testing.T) {
 		t.Fatal("snapshot lost", e)
 	}
 }
+
+func TestSofleResetBootloaderIsEnabledOnlyForResetTargets(t *testing.T) {
+	r, p := fixture(t)
+	d, _ := r.Get(p.PluginID)
+	for _, v := range d.Descriptor().Variants {
+		t.Run(v.ID, func(t *testing.T) {
+			p.VariantID = v.ID
+			files, err := Generate(p, r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			foundSource := false
+			for _, f := range files {
+				if f.Name == "zmapflow-reset/reset_bootloader.c" {
+					foundSource = true
+				}
+			}
+			if !foundSource {
+				t.Fatal("reset bootloader source missing from generated/exported recipe")
+			}
+			for _, target := range v.Targets {
+				command := TargetBuildCommand(p, v, target)
+				enabled := strings.Contains(command, "-DCONFIG_ZMAPFLOW_RESET_BOOTLOADER=y")
+				if enabled != (target.Kind == "settings-reset") {
+					t.Fatal("reset-only bootloader request leaked or is missing", command)
+				}
+			}
+		})
+	}
+}

@@ -6,6 +6,7 @@ export function FlashTopology({
   plan,
   busy,
   resetting,
+  sequential = false,
   onDeclare,
   onExternal,
   onPhase,
@@ -14,6 +15,7 @@ export function FlashTopology({
   plan: FlashPlan;
   busy: boolean;
   resetting: boolean;
+  sequential?: boolean;
   onDeclare: (variantId: string) => void;
   onExternal: () => void;
   onPhase: (reset: boolean) => void;
@@ -73,7 +75,20 @@ export function FlashTopology({
       <div className="flash-topology-setup">
         {plan.required && (
           <div className="notice flash-transfer-status" role="note">
-            <strong>{tr("Pairing reset is required before keyboard firmware.")}</strong>
+            <strong>
+              {tr(
+                sequential
+                  ? "The architecture changed. Pairing reset is needed on every device."
+                  : "Pairing reset is required before keyboard firmware.",
+              )}
+            </strong>
+            {sequential && (
+              <p>
+                {tr(
+                  "Cleanup and firmware installation run together for each device. You may skip cleanup after acknowledging the pairing warning.",
+                )}
+              </p>
+            )}
             <details>
               <summary>{tr("Setup details")}</summary>
               <p>{tr("Changing the central requires new Bluetooth pairings on every device.")}</p>
@@ -108,7 +123,7 @@ export function FlashTopology({
             )}
           </p>
         )}
-        {plan.required && (
+        {plan.required && !sequential && (
           <ol className="flash-topology-phases" aria-label={tr("Topology migration steps")}>
             <li
               className={resetting ? "current" : ""}

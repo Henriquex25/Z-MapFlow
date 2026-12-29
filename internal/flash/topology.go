@@ -52,6 +52,7 @@ type FlashAcknowledgement struct {
 
 // Setup is derived from a successful immutable build, never from the editor draft.
 type Setup struct {
+	Sequential     bool // Immutable build supports reset followed by bootloader restart.
 	Plugin         models.Plugin
 	Variant        models.Variant
 	BuildID        string
@@ -218,7 +219,7 @@ func allDone(list []SetupDevice, done map[string]string) bool {
 		return false
 	}
 	for _, d := range list {
-		if done[d.ID] == "" || (done[d.ID] == "skipped" && !d.Retired) {
+		if done[d.ID] == "" {
 			return false
 		}
 	}
@@ -374,7 +375,7 @@ func derive(ctx Setup, state topologyState) (*flashCycle, FlashPlan) {
 		p.ResetDevices = devices(ctx.Variant)
 	}
 	p.FirmwareDone = c.FirmwareDone
-	if p.Required {
+	if p.Required || ctx.Sequential {
 		p.ResetDone = c.ResetDone
 	}
 	p.CanFlash = !p.Required || allDone(c.Devices, c.ResetDone)
@@ -508,7 +509,7 @@ func (s *TopologyStore) Forget(ctx Setup) (FlashPlan, error) {
 }
 
 // Begin persists the possible hardware change BEFORE any USB write. Required
-// cleanup is enforced here as well as in the UI, including history builds.
+// cleanup (or explicit skip) is enforced here too, including history builds.
 func (s *TopologyStore) Begin(ctx Setup, deviceID string, reset bool) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -526,7 +527,10 @@ func (s *TopologyStore) Begin(ctx Setup, deviceID string, reset bool) (string, e
 	if p.Pending != nil && (p.Pending.DeviceID != deviceID || p.Pending.Reset != reset) && !(reset && !p.Pending.Reset) {
 		return "", fmt.Errorf("acknowledge the previous transfer before starting another device")
 	}
-	if !reset && !p.CanFlash {
+	if !reset && !p.CanFlash && !(ctx.Sequential && c.ResetDone[deviceID] != "") {
+		if ctx.Sequential {
+			return "", fmt.Errorf("Acknowledge this device's cleanup or explicitly skip it before installing its firmware.")
+		}
 		return "", fmt.Errorf("changing the central requires resetting and acknowledging every device before keyboard firmware")
 	}
 	list := devices(ctx.Variant)
@@ -554,12 +558,13 @@ func (s *TopologyStore) Begin(ctx Setup, deviceID string, reset bool) (string, e
 		return "", fmt.Errorf("device does not belong to this flash step")
 	}
 	if reset {
-		if !c.Required || c.Completed || c.FirmwareStarted {
+		if !c.Required || c.Completed || (c.FirmwareStarted && !ctx.Sequential) {
 			c.ResetDone, c.FirmwareDone = map[string]string{}, map[string]string{}
 			c.FirmwareStarted = false
 		}
 		c.Required, c.Completed = true, false
 		delete(c.ResetDone, deviceID)
+		delete(c.FirmwareDone, deviceID)
 	} else {
 		c.FirmwareStarted = true
 		delete(c.FirmwareDone, deviceID)
@@ -577,7 +582,7 @@ func (s *TopologyStore) Begin(ctx Setup, deviceID string, reset bool) (string, e
 
 func complete(ctx Setup, state *topologyState) {
 	c := state.Cycle
-	if allDone(devices(ctx.Variant), c.FirmwareDone) {
+	if allDone(devices(ctx.Variant), c.FirmwareDone) && (!c.Required || allDone(c.Devices, c.ResetDone)) {
 		c.Completed = true
 		state.Current, state.CurrentVariant = c.Signature, ctx.Variant.ID
 	}
@@ -627,9 +632,9 @@ func (s *TopologyStore) Acknowledge(ctx Setup, token string) (FlashPlan, error) 
 			state.Cycle.ResetDone[r.DeviceID] = "confirmed"
 		} else {
 			state.Cycle.FirmwareDone[r.DeviceID] = "confirmed"
-			complete(ctx, &state)
 		}
 		r.Consumed = true
+		complete(ctx, &state)
 		if err = s.save(ctx, state); err != nil {
 			return FlashPlan{}, err
 		}
@@ -648,7 +653,7 @@ func (s *TopologyStore) SetResetController(ctx Setup, deviceID, controllerID str
 		return FlashPlan{}, err
 	}
 	c, p := derive(ctx, state)
-	if c == nil || p.NeedsSetup || !p.Required || c.FirmwareStarted {
+	if c == nil || p.NeedsSetup || !p.Required || (c.FirmwareStarted && !ctx.Sequential) {
 		return FlashPlan{}, fmt.Errorf("controller selection is only available during required cleanup")
 	}
 	for i, d := range c.Devices {
@@ -674,7 +679,7 @@ func (s *TopologyStore) SetResetController(ctx Setup, deviceID, controllerID str
 }
 
 // SkipRetiredReset records acknowledgement of the reuse warning, never a USB
-// transfer. Only devices absent from the destination may bypass cleanup.
+// transfer. Sequential builds also allow active devices after the reuse warning.
 func (s *TopologyStore) SkipRetiredReset(ctx Setup, deviceID string) (FlashPlan, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -683,20 +688,21 @@ func (s *TopologyStore) SkipRetiredReset(ctx Setup, deviceID string) (FlashPlan,
 		return FlashPlan{}, err
 	}
 	c, p := derive(ctx, state)
-	if c == nil || p.NeedsSetup || !p.Required || c.FirmwareStarted || p.Pending != nil {
-		return FlashPlan{}, fmt.Errorf("Cleanup can only be skipped for a retired device before firmware installation, with no pending acknowledgement.")
+	if c == nil || p.NeedsSetup || !p.Required || (c.FirmwareStarted && !ctx.Sequential) || p.Pending != nil {
+		return FlashPlan{}, fmt.Errorf("Cleanup cannot be skipped while a transfer acknowledgement is pending or outside an active migration.")
 	}
 	for _, d := range c.Devices {
 		if d.ID != deviceID {
 			continue
 		}
-		if !d.Retired || c.ResetDone[d.ID] != "" {
-			return FlashPlan{}, fmt.Errorf("Only a device absent from the destination setup can skip cleanup.")
+		if (!d.Retired && !ctx.Sequential) || c.ResetDone[d.ID] != "" || c.FirmwareDone[d.ID] != "" {
+			return FlashPlan{}, fmt.Errorf("Cleanup cannot be skipped for this device at this stage.")
 		}
 		c.ResetDone[d.ID] = "skipped"
 		c.Attempted = true
 		state.BeforeSetup = nil
 		state.Cycle = c
+		complete(ctx, &state)
 		if err := s.save(ctx, state); err != nil {
 			return FlashPlan{}, err
 		}

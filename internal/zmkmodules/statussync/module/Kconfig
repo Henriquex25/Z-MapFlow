@@ -44,3 +44,5 @@ endif
 config LV_Z_MEM_POOL_SIZE
     default 12288 if ZMAPFLOW_OLED_PORTRAIT
     default 8192 if ZMAPFLOW_STATUS_SYNC && ZMK_DISPLAY && !ZMK_SPLIT_ROLE_CENTRAL
+
+orsource "../zmapflow-reset/Kconfig"

@@ -30,21 +30,22 @@ type Artifact struct {
 	SHA256   string `json:"sha256"`
 }
 type Build struct {
-	FailureCode  string              `json:"failureCode,omitempty"`
-	Environment  *Environment        `json:"environment,omitempty"`
-	Preparation  *nativeenv.Progress `json:"preparation,omitempty"`
-	Fingerprints map[string]string   `json:"fingerprints,omitempty"`
-	ID           string              `json:"id"`
-	Revision     string              `json:"revision"`
-	PluginID     string              `json:"pluginId"`
-	VariantID    string              `json:"variantId"`
-	Status       string              `json:"status"`
-	Stage        string              `json:"stage"`
-	StartedAt    string              `json:"startedAt"`
-	FinishedAt   string              `json:"finishedAt"`
-	Error        string              `json:"error"`
-	Logs         []string            `json:"logs"`
-	Artifacts    []Artifact          `json:"artifacts"`
+	ResetBootloader bool                `json:"resetBootloader,omitempty"`
+	FailureCode     string              `json:"failureCode,omitempty"`
+	Environment     *Environment        `json:"environment,omitempty"`
+	Preparation     *nativeenv.Progress `json:"preparation,omitempty"`
+	Fingerprints    map[string]string   `json:"fingerprints,omitempty"`
+	ID              string              `json:"id"`
+	Revision        string              `json:"revision"`
+	PluginID        string              `json:"pluginId"`
+	VariantID       string              `json:"variantId"`
+	Status          string              `json:"status"`
+	Stage           string              `json:"stage"`
+	StartedAt       string              `json:"startedAt"`
+	FinishedAt      string              `json:"finishedAt"`
+	Error           string              `json:"error"`
+	Logs            []string            `json:"logs"`
+	Artifacts       []Artifact          `json:"artifacts"`
 }
 
 // Provider allows a future GitHub Actions implementation without changing the editor.
@@ -286,7 +287,12 @@ func (m *Manager) StartWithProvider(parent context.Context, p models.Project, pr
 		provider = DockerProvider{}
 	}
 	environment := environmentFor(provider, profile)
-	b := &Build{Environment: &environment, Fingerprints: environmentFingerprints(Fingerprints(p, profile, files), environment), ID: id, Revision: p.Revision, PluginID: p.PluginID, VariantID: p.VariantID, Status: "running", Stage: "preparing", StartedAt: time.Now().UTC().Format(time.RFC3339), Logs: []string{}, Artifacts: []Artifact{}}
+	resetBootloader := false
+	v, _ := project.Variant(p, profile)
+	for _, feature := range v.Features {
+		resetBootloader = resetBootloader || feature == "sequential-reset-flash"
+	}
+	b := &Build{ResetBootloader: resetBootloader, Environment: &environment, Fingerprints: environmentFingerprints(Fingerprints(p, profile, files), environment), ID: id, Revision: p.Revision, PluginID: p.PluginID, VariantID: p.VariantID, Status: "running", Stage: "preparing", StartedAt: time.Now().UTC().Format(time.RFC3339), Logs: []string{}, Artifacts: []Artifact{}}
 	if err = storage.AtomicJSON(filepath.Join(m.Root, "last-build.json"), b); err != nil {
 		return nil, err
 	}

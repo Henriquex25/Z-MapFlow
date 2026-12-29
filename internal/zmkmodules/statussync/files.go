@@ -5,6 +5,7 @@ package statussync
 import (
 	"embed"
 	"io/fs"
+	"z-mapflow/internal/zmkmodules/resetbootloader"
 )
 
 //go:embed module
@@ -26,5 +27,8 @@ func Files() map[string]string {
 		files["zmapflow-status/"+path[len("module/"):]] = string(data)
 		return nil
 	})
+	for name, content := range resetbootloader.Files() {
+		files[name] = content
+	}
 	return files
 }
