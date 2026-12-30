@@ -1418,7 +1418,7 @@ select:disabled {
   gap: 12px;
 }
 .flash-modal.with-topology .flash-progress {
-  margin: 10px 0;
+  margin: 18px 0;
 }
 .flash-modal.with-topology .flash-progress li {
   flex-direction: row;
@@ -1718,6 +1718,10 @@ select:disabled {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   margin-top: 6px;
+}
+.flash-reset-artifact {
+  display: block;
+  margin: 12px 0;
 }
 .flash-review {
   display: grid;

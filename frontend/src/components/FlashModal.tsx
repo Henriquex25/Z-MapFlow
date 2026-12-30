@@ -1024,7 +1024,7 @@ export function FlashModal({
                     </div>
                   )}
                   {needsReset && (
-                    <strong>
+                    <strong className="flash-reset-artifact">
                       {tr("Reset pairing")} — {resetTarget?.artifact}
                     </strong>
                   )}
