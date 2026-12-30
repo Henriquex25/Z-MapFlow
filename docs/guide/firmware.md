@@ -27,14 +27,28 @@ Choose **Flash firmware** to open the step-by-step wizard. The progress bar show
 3. **Send.** Review the selected half, bootloader drive and firmware filename. Choose **Send firmware** to start the transfer. Navigation is disabled while it is sending; if a detected drive disappears before sending, the wizard returns to the connection step.
 4. **Result.** Wait for the keyboard to restart and test the new layout. The result distinguishes a completed file transfer, an unconfirmed final write and an interrupted copy. Use **Flash next half** to start the next half, or **Finish** after all targets have been sent.
 
-For Sofle profiles, the app first checks the installed topology. Changing between a half central and a USB dongle central adds a required **Reset every device → Install keyboard firmware** sequence. Keyboard firmware stays locked until every reset transfer and restart acknowledgement is recorded. See the [migration and resume guide](./dongle#required-migration-steps-and-resuming). Ordinary updates on the recorded topology skip mandatory cleanup.
+For Sofle profiles, the app checks the installed topology and explains when pairing cleanup is needed. New builds offer a single per-device process: **bootloader → reset firmware → automatic bootloader return → matching final firmware**. You may explicitly skip cleanup after acknowledging the pairing warning. Progress is retained separately for each device. Older builds retain the previous two-stage guide; rebuild for automatic return. See the [migration and resume guide](./dongle#required-migration-steps-and-resuming). Ordinary keymap updates keep pairings.
 
 Each screen shows only the controls for its current step. Advancing requires a selected half or drive, as appropriate. Nothing is sent until you explicitly choose **Send firmware** on the review screen.
-The app selects the artifact associated with the target. A completed copy confirms transfer, but you must verify the firmware’s behavior on the keyboard. Bootloader entry is manual.
+The app selects the artifact associated with the target. A completed copy confirms transfer, but you must verify the firmware’s behavior on the keyboard. Initial bootloader entry is manual; a compatible reset image returns automatically.
 
 ![Z-MapFlow flash wizard reviewing the left half, bootloader drive and matching UF2 firmware before sending](/images/z-mapflow-flash-wizard.png)
 
 *Example of step 3: review the target, firmware and build revision before choosing Send firmware.*
+
+## Choose the operation
+
+**Update firmware** uses four stages: **Device → Connect → Install → Result**, keeping pairings. **Clear pairing and install firmware** uses five: **Device → Connect → Clean → Install → Result**. Clean sends reset firmware; Install detects automatic bootloader return and waits for **Flash final firmware**.
+
+A topology change recommends cleanup. **Update firmware** remains available; acknowledge the pairing warning to continue without cleanup. Ordinary keymap changes on the installed topology default to firmware-only updates. Starting or resuming manual cleanup does not turn it into an architecture change.
+
+Completed markers are informational. Select any device, including one already complete, to start again. In cleanup mode, this sends reset first even if an earlier attempt already recorded cleanup. Only the selected device's progress is cleared. The reset icon in the header restarts the guide without changing controller settings or requiring a build.
+
+A successful OS-confirmed final transfer returns to selection and marks that device complete. If the final write is uncertain, acknowledge the observed restart to record completion. These records are not independent firmware readback. Detailed history and compiler advice are under **Details** / **Help and details**.
+
+Old firmware without automatic bootloader return still needs one rebuild to add that feature. If you already compiled with it, guide/UI updates alone do not require recompilation.
+
+![Compact operation choices and informational completion markers, with simulated data](/images/z-mapflow-flash-operations.png)
 
 ## Correct an accidental setup choice
 

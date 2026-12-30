@@ -6,6 +6,7 @@ export function FlashTopology({
   plan,
   busy,
   resetting,
+  sequential = false,
   onDeclare,
   onExternal,
   onPhase,
@@ -14,6 +15,7 @@ export function FlashTopology({
   plan: FlashPlan;
   busy: boolean;
   resetting: boolean;
+  sequential?: boolean;
   onDeclare: (variantId: string) => void;
   onExternal: () => void;
   onPhase: (reset: boolean) => void;
@@ -73,7 +75,22 @@ export function FlashTopology({
       <div className="flash-topology-setup">
         {plan.required && (
           <div className="notice flash-transfer-status" role="note">
-            <strong>{tr("Pairing reset is required before keyboard firmware.")}</strong>
+            <strong>
+              {tr(
+                sequential
+                  ? plan.from && plan.from !== plan.to
+                    ? "The architecture changed. Pairing reset is needed on every device."
+                    : "Pairing reset is needed for this installation."
+                  : "Pairing reset is required before keyboard firmware.",
+              )}
+            </strong>
+            {sequential && (
+              <p>
+                {tr(
+                  "Cleanup and firmware installation run together for each device. You may skip cleanup after acknowledging the pairing warning.",
+                )}
+              </p>
+            )}
             <details>
               <summary>{tr("Setup details")}</summary>
               <p>{tr("Changing the central requires new Bluetooth pairings on every device.")}</p>
@@ -108,7 +125,7 @@ export function FlashTopology({
             )}
           </p>
         )}
-        {plan.required && (
+        {plan.required && !sequential && (
           <ol className="flash-topology-phases" aria-label={tr("Topology migration steps")}>
             <li
               className={resetting ? "current" : ""}
@@ -139,9 +156,17 @@ export function FlashTopology({
           </ol>
         )}
         {!plan.required && (
-          <button className="btn mt-2" disabled={busy} onClick={onExternal}>
-            {tr("I flashed outside the app or changed controllers")}
-          </button>
+          <details className="flash-recovery">
+            <summary>{tr("Changed controllers or flashed outside the app?")}</summary>
+            <p className="hint">
+              {tr(
+                "Tell the app so it can guide you through pairing cleanup and firmware installation for your current setup.",
+              )}
+            </p>
+            <button className="btn" disabled={busy} onClick={onExternal}>
+              {tr("I flashed outside the app or changed controllers")}
+            </button>
+          </details>
         )}
       </div>
     </>

@@ -5,12 +5,16 @@ import { tr, localizeMessage } from "../i18n";
 
 export function SkipCleanupDialog({
   device,
+  active = false,
+  all = false,
   busy,
   error,
   onCancel,
   onAcknowledge,
 }: {
   device: string;
+  active?: boolean;
+  all?: boolean;
   busy: boolean;
   error: string;
   onCancel: () => void;
@@ -59,10 +63,14 @@ export function SkipCleanupDialog({
       >
         <TriangleAlert size={32} aria-hidden="true" />
         <p className="hint">{device}</p>
-        <h2 id="skip-reset-title">{tr("This device's cleanup will be skipped")}</h2>
+        <h2 id="skip-reset-title">
+          {tr(all ? "Skip pairing cleanup?" : "This device's cleanup will be skipped")}
+        </h2>
         <p id="skip-reset-warning">
           {tr(
-            "Keep this device powered off and disconnected while using the new setup. Before using it again, clear its pairing settings. Reusing it without cleanup may cause connection and pairing problems.",
+            active
+              ? "Skipping cleanup keeps old Bluetooth pairings and stored settings. After changing architecture, the dongle and halves may fail to connect. If that happens, run cleanup and reinstall the firmware on all affected devices."
+              : "Keep this device powered off and disconnected while using the new setup. Before using it again, clear its pairing settings. Reusing it without cleanup may cause connection and pairing problems.",
           )}
         </p>
         {error && (

@@ -1418,7 +1418,7 @@ select:disabled {
   gap: 12px;
 }
 .flash-modal.with-topology .flash-progress {
-  margin: 10px 0;
+  margin: 18px 0;
 }
 .flash-modal.with-topology .flash-progress li {
   flex-direction: row;
@@ -1454,6 +1454,84 @@ select:disabled {
 .flash-mode {
   flex-shrink: 0;
   margin-top: 12px;
+}
+.flash-mode h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.flash-operation-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.flash-modal .flash-operation {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  text-align: left;
+  white-space: normal;
+  border: 1px solid var(--border-strong);
+}
+.flash-modal .flash-operation[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.flash-operation-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.flash-operation-title svg {
+  flex-shrink: 0;
+}
+.flash-operation-check {
+  margin-left: auto;
+}
+.flash-operation > span:last-child {
+  color: var(--text-secondary);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.flash-combined-summary {
+  flex-shrink: 0;
+  border-left: 3px solid var(--accent);
+  padding: 8px 12px;
+  margin-top: 12px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.flash-combined-summary ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  list-style: none;
+  margin: 5px 0;
+  padding: 0;
+}
+.flash-combined-summary p {
+  color: var(--text-secondary);
+  margin: 0;
+}
+.flash-recovery {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.flash-recovery summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+.flash-recovery p {
+  margin: 8px 0;
+}
+@media (max-width: 640px) {
+  .flash-operation-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .flash-topology-phases {
   display: flex;
@@ -1640,6 +1718,10 @@ select:disabled {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   margin-top: 6px;
+}
+.flash-reset-artifact {
+  display: block;
+  margin: 12px 0;
 }
 .flash-review {
   display: grid;
@@ -3023,4 +3105,128 @@ input[type="checkbox"]:focus-visible {
   border-radius: 8px;
   background: #e7b15a12;
   color: var(--warning);
+}
+
+.flash-device-status {
+  margin: 4px 10px 10px;
+  display: grid;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.flash-device-status > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.flash-device-status dt {
+  color: var(--text-secondary);
+}
+.flash-device-status dd {
+  margin: 0;
+  text-align: right;
+  max-width: 55%;
+}
+.flash-device-status .recorded dd {
+  color: var(--accent);
+}
+.flash-device-status .pending dd {
+  color: var(--text-secondary);
+}
+.flash-result-history {
+  flex-shrink: 0;
+  margin: 12px 0;
+}
+.flash-result-history h4 {
+  margin: 0 0 6px;
+}
+.flash-result-history .flash-device-status {
+  margin: 0;
+  font-size: 12px;
+}
+.flash-result-history .hint {
+  margin-top: 8px;
+}
+
+.flash-device-complete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px 8px;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.flash-modal .flash-device-card.with-history .flash-target {
+  grid-template-rows: 28px 24px;
+  min-height: 84px;
+}
+
+/* The guide shows the current action; explanatory history is optional. */
+.flash-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.flash-mode .flash-operation {
+  padding: 10px 12px;
+  justify-content: center;
+}
+.flash-operation .flash-operation-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.flash-mode {
+  margin: 10px 0 0;
+}
+.flash-migration-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.flash-migration-warning .btn {
+  padding: 4px 10px;
+  min-height: 32px;
+}
+.flash-help,
+.flash-controller-details,
+.flash-card-details {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.flash-help summary,
+.flash-controller-details summary,
+.flash-card-details summary {
+  cursor: pointer;
+}
+.flash-help {
+  margin-top: 14px;
+}
+.flash-card-details {
+  padding: 0 10px 8px;
+}
+.flash-done-message {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success);
+}
+.flash-modal .flash-device-card.with-history .flash-target {
+  grid-template-rows: 28px 24px 18px;
+  min-height: 112px;
+}
+.flash-progress {
+  flex-wrap: wrap;
+}
+
+.flash-progress.five-stages {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }

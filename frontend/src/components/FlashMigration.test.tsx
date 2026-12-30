@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { FlashModal } from "./FlashModal";
 import { dongleFixture } from "../test/dongleFixture";
@@ -20,6 +20,10 @@ vi.mock("../services/api", () => ({
     skipRetiredReset: vi.fn(),
     reportExternalFlash: vi.fn(),
     acknowledgeFlash: vi.fn(),
+    acknowledgeBootloaderReturn: vi.fn(),
+    setFlashMode: vi.fn(),
+    prepareFlashDevice: vi.fn(),
+    restartFlashGuide: vi.fn(),
   },
 }));
 const drive = { path: "/simulated/UF2", name: "UF2", board: "nRF52840" };
@@ -27,6 +31,7 @@ let plan: FlashPlan;
 let latestDevice = "";
 function setup(returning = false) {
   const { plugin, build } = dongleFixture();
+  let bootPhase = 0;
   for (const v of plugin.variants) {
     v.features = [...(v.features ?? []), "pairing-migration"];
   }
@@ -42,6 +47,9 @@ function setup(returning = false) {
     }));
   }
   plan = {
+    mode: "cleanup",
+    migration: true,
+    skipWarning: true,
     supported: true,
     needsSetup: false,
     required: true,
@@ -65,28 +73,91 @@ function setup(returning = false) {
   vi.mocked(api.getFlashPlan).mockImplementation(async () => structuredClone(plan));
   vi.mocked(api.flashDevice).mockImplementation(async (_build, id, _path, reset) => {
     latestDevice = id;
-    if (!reset) plan.firmwareDone[id] = "sent";
+    if (!reset) {
+      plan.firmwareDone[id] = "sent";
+      delete plan.pending;
+    }
+    if (build.resetBootloader && reset) {
+      bootPhase = 1;
+      plan.pending = {
+        buildId: "build",
+        receiptId: `receipt-${id}`,
+        deviceId: id,
+        reset: true,
+        status: "sent",
+        detail: "",
+      };
+    }
     return { status: "sent", detail: "", receiptId: `receipt-${id}` };
   });
   vi.mocked(api.acknowledgeFlash).mockImplementation(async (_build, token) => {
     if (token !== `receipt-${latestDevice}`) throw Error("invalid receipt");
-    plan.resetDone[latestDevice] = "confirmed";
+    if (plan.pending && !plan.pending.reset) plan.firmwareDone[latestDevice] = "confirmed";
+    else plan.resetDone[latestDevice] = "confirmed";
+    delete plan.pending;
     plan.canFlash = plan.resetDevices.every((d) => !!plan.resetDone[d.id]);
+    return structuredClone(plan);
+  });
+  vi.mocked(api.volumes).mockImplementation(async () => {
+    if (build.resetBootloader && bootPhase === 1) {
+      bootPhase = 2;
+      return [];
+    }
+    return [drive];
+  });
+  vi.mocked(api.setFlashMode).mockImplementation(async (_id, cleanup, accept) => {
+    if (!cleanup && plan.skipWarning && !accept) throw Error("warning required");
+    plan.mode = cleanup ? "cleanup" : "firmware";
+    plan.required = cleanup;
+    plan.canFlash = !cleanup;
+    delete plan.pending;
+    return structuredClone(plan);
+  });
+  vi.mocked(api.prepareFlashDevice).mockImplementation(async (_build, id, cleanup) => {
+    delete plan.firmwareDone[id];
+    delete plan.pending;
+    if (cleanup) {
+      delete plan.resetDone[id];
+      if (plan.bootloaderReturned) delete plan.bootloaderReturned[id];
+    }
+    return structuredClone(plan);
+  });
+  vi.mocked(api.restartFlashGuide).mockImplementation(async () => {
+    plan.mode = plan.migration ? "cleanup" : "firmware";
+    plan.required = !!plan.migration;
+    plan.canFlash = !plan.required;
+    plan.resetDone = {};
+    plan.firmwareDone = {};
+    plan.bootloaderReturned = {};
+    delete plan.pending;
     return structuredClone(plan);
   });
   return { plugin, build };
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  latestDevice = "";
   useAppPreferences.setState({ locale: "en" });
   vi.mocked(api.volumes).mockResolvedValue([drive]);
+  vi.mocked(api.acknowledgeBootloaderReturn).mockImplementation(async (buildId, receiptId) => {
+    const acknowledged = await api.acknowledgeFlash(buildId, receiptId);
+    plan.bootloaderReturned = {
+      ...plan.bootloaderReturned,
+      [receiptId.startsWith("receipt-") ? receiptId.slice(8) : latestDevice]: true,
+    };
+    return { ...acknowledged, bootloaderReturned: plan.bootloaderReturned };
+  });
 });
 async function send(name: string) {
   fireEvent.click(await screen.findByRole("button", { name }));
   fireEvent.click(screen.getByRole("button", { name: "Next step" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Next step" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Next step" }));
-  fireEvent.click(screen.getByRole("button", { name: `Send firmware — ${name}` }));
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: new RegExp(`^(Send firmware|Flash reset|Flash final firmware) — ${name}$`),
+    }),
+  );
 }
 
 it("makes all three reset transfers and reboot acknowledgements mandatory before final firmware", async () => {
@@ -96,7 +167,7 @@ it("makes all three reset transfers and reboot acknowledgements mandatory before
     await screen.findByText("Pairing reset is required before keyboard firmware."),
   ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /2\. Install keyboard firmware/ })).toBeDisabled();
-  expect(screen.queryByRole("button", { name: "Keyboard firmware" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Update firmware" })).not.toBeInTheDocument();
   for (const name of ["USB dongle", "Left", "Right"]) {
     await send(name);
     await screen.findByText(`Reset file sent — ${name}`);
@@ -183,7 +254,7 @@ it("keeps routine firmware updates on the current topology free of mandatory cle
   plan.required = false;
   plan.canFlash = true;
   render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
-  expect(await screen.findByRole("button", { name: "Keyboard firmware" })).toHaveAttribute(
+  expect(await screen.findByRole("button", { name: "Update firmware" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -324,7 +395,7 @@ it.each(["A keyboard half is central", "I'm not sure — guide me through a full
     await screen.findByRole("heading", { name: "Which setup is installed on your keyboard now?" });
     expect(screen.queryByRole("button", { name: "Next step" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "USB dongle is central" }));
-    expect(await screen.findByRole("button", { name: "Keyboard firmware" })).toHaveAttribute(
+    expect(await screen.findByRole("button", { name: "Update firmware" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -403,4 +474,145 @@ it("requires acknowledging the warning to skip retired cleanup and excludes the 
   fireEvent.click(screen.getByRole("button", { name: /2. Install keyboard firmware/ }));
   expect(screen.queryByRole("button", { name: "USB dongle" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Left" })).toBeInTheDocument();
+});
+
+it("uses five cleanup stages, sends reset before final firmware, and records OS completion", async () => {
+  const { plugin, build } = setup();
+  build.resetBootloader = true;
+  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
+  await screen.findByRole("button", { name: "Left" });
+  expect(screen.getByRole("list", { name: "Flashing steps" }).querySelectorAll("li")).toHaveLength(
+    5,
+  );
+  await send("Left");
+  expect(api.prepareFlashDevice).toHaveBeenCalledWith("build", "left", true);
+  const final = await screen.findByRole("button", { name: "Flash final firmware — Left" });
+  expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "left", drive.path, true);
+  expect(screen.getByText("Automatic bootloader return detected — Left")).toBeVisible();
+  fireEvent.click(final);
+  await screen.findByText("Firmware sent — Left");
+  expect(
+    screen.getByRole("list", { name: "Flashing steps" }).querySelector('[aria-current="step"]'),
+  ).toHaveTextContent("Result");
+  expect(vi.mocked(api.flashDevice).mock.calls.map((c) => [c[1], c[3]])).toEqual([
+    ["left", true],
+    ["left", false],
+  ]);
+  expect(screen.getByRole("button", { name: "Left" })).toHaveTextContent("Completed");
+  expect(screen.getByRole("button", { name: "Right" })).toBeEnabled();
+});
+
+it("reflashes a completed device from reset without losing the other device markers", async () => {
+  const { plugin, build } = setup();
+  build.resetBootloader = true;
+  plan.resetDone = { dongle: "confirmed", left: "confirmed" };
+  plan.bootloaderReturned = { dongle: true, left: true };
+  plan.firmwareDone = { dongle: "confirmed", left: "sent" };
+  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
+  await send("USB dongle");
+  expect(api.prepareFlashDevice).toHaveBeenCalledWith("build", "dongle", true);
+  await screen.findByRole("button", { name: "Flash final firmware — USB dongle" });
+  expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "dongle", drive.path, true);
+  expect(plan.firmwareDone.left).toBe("sent");
+});
+
+it("keeps keymap-only updates reset-free and completes from a successful host transfer", async () => {
+  const { plugin, build } = setup();
+  build.resetBootloader = true;
+  plan.mode = "firmware";
+  plan.migration = false;
+  plan.skipWarning = false;
+  plan.required = false;
+  plan.canFlash = true;
+  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
+  expect(await screen.findByRole("button", { name: "Update firmware" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByRole("list", { name: "Flashing steps" }).querySelectorAll("li")).toHaveLength(
+    4,
+  );
+  await send("USB dongle");
+  await screen.findByText("Firmware sent — USB dongle");
+  expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "dongle", drive.path, false);
+  expect(api.acknowledgeBootloaderReturn).not.toHaveBeenCalled();
+});
+
+it("always offers firmware-only mode and requires the migration risk acknowledgement", async () => {
+  const { plugin, build } = setup();
+  build.resetBootloader = true;
+  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Update firmware" }));
+  expect(api.setFlashMode).not.toHaveBeenCalled();
+  expect(screen.getByRole("alertdialog")).toHaveTextContent("Skipping cleanup");
+  fireEvent.click(screen.getByRole("button", { name: "I understand, skip cleanup" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  expect(api.setFlashMode).toHaveBeenCalledWith("build", false, true);
+  await send("Left");
+  await screen.findByText("Firmware sent — Left");
+  expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "left", drive.path, false);
+});
+
+it("restarts only the guide and permits choosing a completed device again", async () => {
+  const { plugin, build } = setup();
+  build.resetBootloader = true;
+  plan.mode = "firmware";
+  plan.migration = false;
+  plan.skipWarning = false;
+  plan.required = false;
+  plan.canFlash = true;
+  plan.firmwareDone = { dongle: "confirmed", left: "sent" };
+  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
+  const dongle = await screen.findByRole("button", { name: "USB dongle" });
+  expect(dongle).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Restart guide" }));
+  await waitFor(() => expect(api.restartFlashGuide).toHaveBeenCalledWith("build"));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "USB dongle" })).toHaveTextContent("Pending"),
+  );
+  expect(api.flashDevice).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Update firmware" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+it("records an uncertain final transfer only after the user's acknowledgement", async () => {
+  const { plugin, build } = setup();
+  build.resetBootloader = true;
+  plan.mode = "firmware";
+  plan.migration = false;
+  plan.skipWarning = false;
+  plan.required = false;
+  plan.canFlash = true;
+  vi.mocked(api.flashDevice).mockImplementation(async (_b, id) => {
+    latestDevice = id;
+    plan.pending = {
+      buildId: "build",
+      receiptId: `receipt-${id}`,
+      deviceId: id,
+      reset: false,
+      status: "unconfirmed",
+      detail: "USB",
+    };
+    return { status: "unconfirmed", receiptId: `receipt-${id}`, detail: "USB" };
+  });
+  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
+  await send("Left");
+  await screen.findByText("Transfer not confirmed — Left");
+  expect(plan.firmwareDone.left).toBeUndefined();
+  fireEvent.click(screen.getByRole("button", { name: "Keyboard works — confirm" }));
+  await screen.findByText("Firmware sent — Left");
+  expect(screen.getByRole("button", { name: "Left" })).toHaveTextContent("Completed");
+});
+
+it("does not send final firmware if reset transfer fails", async () => {
+  const { plugin, build } = setup();
+  build.resetBootloader = true;
+  vi.mocked(api.flashDevice).mockRejectedValue(Error("Interrupted USB write"));
+  render(<FlashModal build={build} plugin={plugin} onClose={() => {}} />);
+  await send("Left");
+  await screen.findByText("Transfer failed — Left");
+  expect(api.flashDevice).toHaveBeenCalledExactlyOnceWith("build", "left", drive.path, true);
+  expect(api.acknowledgeBootloaderReturn).not.toHaveBeenCalled();
 });

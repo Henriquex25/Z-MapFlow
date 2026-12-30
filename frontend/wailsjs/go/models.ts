@@ -212,6 +212,7 @@ export namespace firmware {
 	    }
 	}
 	export class Build {
+	    resetBootloader?: boolean;
 	    failureCode?: string;
 	    environment?: Environment;
 	    preparation?: nativeenv.Progress;
@@ -234,6 +235,7 @@ export namespace firmware {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.resetBootloader = source["resetBootloader"];
 	        this.failureCode = source["failureCode"];
 	        this.environment = this.convertValues(source["environment"], Environment);
 	        this.preparation = this.convertValues(source["preparation"], nativeenv.Progress);
@@ -350,6 +352,10 @@ export namespace flash {
 	    }
 	}
 	export class FlashPlan {
+	    mode?: string;
+	    migration?: boolean;
+	    skipWarning?: boolean;
+	    bootloaderReturned?: Record<string, boolean>;
 	    supported: boolean;
 	    needsSetup: boolean;
 	    canUndoSetup?: boolean;
@@ -370,6 +376,10 @@ export namespace flash {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.migration = source["migration"];
+	        this.skipWarning = source["skipWarning"];
+	        this.bootloaderReturned = source["bootloaderReturned"];
 	        this.supported = source["supported"];
 	        this.needsSetup = source["needsSetup"];
 	        this.canUndoSetup = source["canUndoSetup"];

@@ -255,7 +255,7 @@ it("shows a blocked final USB write without claiming success or retrying", async
 it("flashes all three dongle-profile devices through the shared wizard", async () => {
   const { plugin, build } = dongleFixture();
   render(<FlashModal build={build} plugin={plugin} onClose={vi.fn()} />);
-  expect(screen.getByRole("button", { name: "Keyboard firmware" })).toHaveAttribute(
+  expect(screen.getByRole("button", { name: "Update firmware" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -276,7 +276,7 @@ it("flashes all three dongle-profile devices through the shared wizard", async (
 it("keeps reset progress separate and sends the reset artifact to each selected device", async () => {
   const { plugin, build } = dongleFixture();
   render(<FlashModal build={build} plugin={plugin} onClose={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Reset pairing first" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear pairing" }));
   expect(screen.getByRole("note")).toHaveTextContent("clears Bluetooth bonds");
   for (const name of ["USB dongle", "Left", "Right"]) {
     fireEvent.click(screen.getByRole("button", { name }));
@@ -294,7 +294,7 @@ it("keeps reset progress separate and sends the reset artifact to each selected 
   for (const call of vi.mocked(api.flash).mock.calls)
     expect(call).toEqual(["build", "settings_reset", drive.path]);
   fireEvent.click(screen.getByRole("button", { name: "Continue with keyboard firmware" }));
-  expect(screen.getByRole("button", { name: "Keyboard firmware" })).toHaveAttribute(
+  expect(screen.getByRole("button", { name: "Update firmware" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -306,7 +306,7 @@ it("acknowledges an uncertain reset reboot without claiming keyboard operation o
   const { plugin, build } = dongleFixture();
   vi.mocked(api.flash).mockResolvedValueOnce({ status: "unconfirmed", detail: "sync: I/O error" });
   render(<FlashModal build={build} plugin={plugin} onClose={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Reset pairing first" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear pairing" }));
   fireEvent.click(screen.getByRole("button", { name: "Left" }));
   fireEvent.click(screen.getByRole("button", { name: "Next step" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Next step" })).toBeEnabled());

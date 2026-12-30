@@ -439,7 +439,7 @@ func (a *App) flashSetup(buildID string) (flash.Setup, error) {
 			}
 		}
 	}
-	return flash.Setup{Plugin: d.Descriptor(), Variant: v, BuildID: buildID, ResetAvailable: resetAvailable, ResetTargets: resetTargets}, nil
+	return flash.Setup{Sequential: b.ResetBootloader, Plugin: d.Descriptor(), Variant: v, BuildID: buildID, ResetAvailable: resetAvailable, ResetTargets: resetTargets}, nil
 }
 func (a *App) GetFlashPlan(buildID string) (flash.FlashPlan, error) {
 	ctx, err := a.flashSetup(buildID)
@@ -508,6 +508,54 @@ func (a *App) ReportExternalFlash(buildID string) (flash.FlashPlan, error) {
 	}
 	return a.topologies.Forget(ctx)
 }
+
+func (a *App) RestartFlashGuide(buildID string) (flash.FlashPlan, error) {
+	if !a.operation.TryLock() {
+		return flash.FlashPlan{}, fmt.Errorf("aguarde a conclusão do envio de firmware em andamento")
+	}
+	defer a.operation.Unlock()
+	ctx, err := a.flashSetup(buildID)
+	if err != nil {
+		return flash.FlashPlan{}, err
+	}
+	return a.topologies.RestartGuide(ctx)
+}
+func (a *App) SetFlashMode(buildID string, cleanup, acceptRisk bool) (flash.FlashPlan, error) {
+	if !a.operation.TryLock() {
+		return flash.FlashPlan{}, fmt.Errorf("aguarde a conclusão do envio de firmware em andamento")
+	}
+	defer a.operation.Unlock()
+	ctx, err := a.flashSetup(buildID)
+	if err != nil {
+		return flash.FlashPlan{}, err
+	}
+	return a.topologies.SetMode(ctx, cleanup, acceptRisk)
+}
+func (a *App) PrepareFlashDevice(buildID, deviceID string, cleanup bool) (flash.FlashPlan, error) {
+	if !a.operation.TryLock() {
+		return flash.FlashPlan{}, fmt.Errorf("aguarde a conclusão do envio de firmware em andamento")
+	}
+	defer a.operation.Unlock()
+	ctx, err := a.flashSetup(buildID)
+	if err != nil {
+		return flash.FlashPlan{}, err
+	}
+	return a.topologies.PrepareDevice(ctx, deviceID, cleanup)
+}
+
+// AcknowledgeBootloaderReturn records the USB transition observed by the guide.
+func (a *App) AcknowledgeBootloaderReturn(buildID, receiptID string) (flash.FlashPlan, error) {
+	if !a.operation.TryLock() {
+		return flash.FlashPlan{}, fmt.Errorf("aguarde a conclusão do envio de firmware em andamento")
+	}
+	defer a.operation.Unlock()
+	ctx, err := a.flashSetup(buildID)
+	if err != nil {
+		return flash.FlashPlan{}, err
+	}
+	return a.topologies.AcknowledgeBootloaderReturn(ctx, receiptID)
+}
+
 func (a *App) AcknowledgeFlash(buildID, receiptID string) (flash.FlashPlan, error) {
 	if !a.operation.TryLock() {
 		return flash.FlashPlan{}, fmt.Errorf("aguarde a conclusão do envio de firmware em andamento")

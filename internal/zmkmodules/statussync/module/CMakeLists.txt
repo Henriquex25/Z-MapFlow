@@ -25,3 +25,5 @@ if(CONFIG_ZMAPFLOW_STATUS_SYNC OR CONFIG_ZMAPFLOW_OLED_PORTRAIT)
     endif()
   endif()
 endif()
+
+add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../zmapflow-reset ${CMAKE_CURRENT_BINARY_DIR}/reset)

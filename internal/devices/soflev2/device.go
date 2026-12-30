@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"z-mapflow/internal/devices"
 	"z-mapflow/internal/models"
+	"z-mapflow/internal/zmkmodules/resetbootloader"
 )
 
 type Device struct{}
@@ -122,6 +123,23 @@ func (d *Device) Descriptor() models.Plugin {
 	xiao.Targets[0].Controller = "xiao_ble"
 	xiao.Instructions = "Mixed-controller setup: use a Seeed Studio XIAO nRF52840 as USB dongle and nice!nano v2-compatible controllers in both halves. Double-press RESET on the connected controller to open its UF2 bootloader. Select the actual device; the app selects its matching reset firmware. Return to a current ZMK half-central profile before using a legacy profile. Physical validation of this combination is pending."
 	p.Variants = []models.Variant{modern, legacy, dongle, xiao}
+	for i := range p.Variants {
+		v := &p.Variants[i]
+		v.Features = append(v.Features, "sequential-reset-flash")
+		// Every reset, including the legacy profile, needs the bootloader module.
+		for name, content := range resetbootloader.Files() {
+			v.Files[name] = content
+		}
+		if v.ID == "nice_nano_v2_legacy" {
+			v.Files["zephyr/module.yml"] = "name: zmapflow_sofle\nbuild:\n  cmake: zmapflow-reset\n  kconfig: zmapflow-reset/Kconfig\n  settings:\n    board_root: .\n    snippet_root: .\n"
+		}
+		for j := range v.Targets {
+			if v.Targets[j].Kind == "settings-reset" {
+				v.Targets[j].Config["CONFIG_ZMAPFLOW_RESET_BOOTLOADER"] = "y"
+			}
+		}
+	}
+
 	for i := range p.Positions {
 		if p.Positions[i].SensorID != "" {
 			p.Positions[i].Width = 1.6
