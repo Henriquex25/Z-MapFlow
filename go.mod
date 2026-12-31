@@ -4,9 +4,9 @@ go 1.26.0
 
 require (
 	github.com/klauspost/compress v1.21.0
-	github.com/wailsapp/wails/v2 v2.17.4
+	github.com/wailsapp/wails/v2 v2.17.5
 	go.bug.st/serial v1.8.0
-	golang.org/x/sys v0.48.0
+	golang.org/x/sys v0.51.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
